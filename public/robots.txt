@@ -1,11 +1,11 @@
 # TimePilot robots.txt
-# https://timepilot.io
+# https://timepilots.netlify.app
 
 User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://timepilot.io/sitemap.xml
+Sitemap: https://timepilots.netlify.app/sitemap.xml
 
 # Crawl delay (respected by some bots)
 Crawl-delay: 1

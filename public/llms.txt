@@ -1,6 +1,6 @@
 # TimePilot - llms.txt
 
-> The Smart Global Time &amp; Travel Planning Platform
+> The Smart Global Time & Travel Planning Platform
 
 ## Summary
 
@@ -8,49 +8,49 @@ TimePilot provides accurate global time zone information, world clocks, time con
 
 ## Main URLs
 
-- Homepage: https://timepilot.io/
-- World Clock: https://timepilot.io/clock
-- Time Zone Converter: https://timepilot.io/time-converter
-- Time Difference Calculator: https://timepilot.io/time-difference
-- Meeting Planner: https://timepilot.io/meeting-planner
-- Jet Lag Calculator: https://timepilot.io/jet-lag-calculator
-- Arrival Time Calculator: https://timepilot.io/arrival-time-calculator
-- Team Timezone Planner: https://timepilot.io/team-timezone-planner
-- Business Hours Checker: https://timepilot.io/business-hours
-- Daylight Saving Time: https://timepilot.io/daylight-saving-time
+- Homepage: https://timepilots.netlify.app/
+- World Clock: https://timepilots.netlify.app/clock
+- Time Zone Converter: https://timepilots.netlify.app/time-converter
+- Time Difference Calculator: https://timepilots.netlify.app/time-difference
+- Meeting Planner: https://timepilots.netlify.app/meeting-planner
+- Jet Lag Calculator: https://timepilots.netlify.app/jet-lag-calculator
+- Arrival Time Calculator: https://timepilots.netlify.app/arrival-time-calculator
+- Team Timezone Planner: https://timepilots.netlify.app/team-timezone-planner
+- Business Hours Checker: https://timepilots.netlify.app/business-hours
+- Daylight Saving Time: https://timepilots.netlify.app/daylight-saving-time
 
 ## City Time Pages
 
 Browse current time for any city:
-- https://timepilot.io/clock/[city-slug]
-- Example: https://timepilot.io/clock/london
-- Example: https://timepilot.io/clock/new-york
-- Example: https://timepilot.io/clock/toyota
+- https://timepilots.netlify.app/clock/[city-slug]
+- Example: https://timepilots.netlify.app/clock/london
+- Example: https://timepilots.netlify.app/clock/new-york
+- Example: https://timepilots.netlify.app/clock/tokyo
 
 ## Time Difference Pages
 
 Calculate time difference between cities:
-- https://timepilot.io/time-difference/[city1]/[city2]
-- Example: https://timepilot.io/time-difference/london/new-york
+- https://timepilots.netlify.app/time-difference/[city1]/[city2]
+- Example: https://timepilots.netlify.app/time-difference/london/new-york
 
 ## Jet Lag Pages
 
 Calculate jet lag between cities:
-- https://timepilot.io/jet-lag/[city1]/[city2]
-- Example: https://timepilot.io/jet-lag/london/tokyo
+- https://timepilots.netlify.app/jet-lag/[city1]/[city2]
+- Example: https://timepilots.netlify.app/jet-lag/london/tokyo
 
 ## Blog
 
 Travel tips, time zone guides, and remote work advice:
-- https://timepilot.io/blog
+- https://timepilots.netlify.app/blog
 
 ## Other URLs
 
-- About: https://timepilot.io/about
-- Contact: https://timepilot.io/contact
-- Privacy Policy: https://timepilot.io/privacy-policy
-- Terms of Service: https://timepilot.io/terms
-- Sitemap: https://timepilot.io/sitemap.xml
+- About: https://timepilots.netlify.app/about
+- Contact: https://timepilots.netlify.app/contact
+- Privacy Policy: https://timepilots.netlify.app/privacy-policy
+- Terms of Service: https://timepilots.netlify.app/terms
+- Sitemap: https://timepilots.netlify.app/sitemap.xml
 
 ## Features
 
@@ -64,7 +64,7 @@ Travel tips, time zone guides, and remote work advice:
 
 ## Data
 
-- 50+ major world cities with timezone data
+- 58+ major world cities with timezone data
 - UTC offsets and DST information
 - Business hours by region
 - Airport codes and travel information

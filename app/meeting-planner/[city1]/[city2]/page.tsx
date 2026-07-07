@@ -62,9 +62,9 @@ export default async function MeetingPlannerResult({ params }: Props) {
   const overlaps = calculateWorkingHoursOverlap(city1, city2);
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilot.io' },
-    { name: 'Meeting Planner', url: 'https://timepilot.io/meeting-planner' },
-    { name: `${city1.name} & ${city2.name}`, url: `https://timepilot.io/meeting-planner/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: 'https://timepilots.netlify.app' },
+    { name: 'Meeting Planner', url: 'https://timepilots.netlify.app/meeting-planner' },
+    { name: `${city1.name} & ${city2.name}`, url: `https://timepilots.netlify.app/meeting-planner/${city1.citySlug}/${city2.citySlug}` },
   ]);
 
   return (

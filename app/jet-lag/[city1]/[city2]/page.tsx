@@ -85,9 +85,9 @@ export default async function JetLagPage({ params }: Props) {
   ];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilot.io' },
-    { name: 'Jet Lag Calculator', url: 'https://timepilot.io/jet-lag-calculator' },
-    { name: `${city1.name} to ${city2.name}`, url: `https://timepilot.io/jet-lag/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: 'https://timepilots.netlify.app' },
+    { name: 'Jet Lag Calculator', url: 'https://timepilots.netlify.app/jet-lag-calculator' },
+    { name: `${city1.name} to ${city2.name}`, url: `https://timepilots.netlify.app/jet-lag/${city1.citySlug}/${city2.citySlug}` },
   ]);
 
   return (

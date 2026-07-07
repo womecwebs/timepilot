@@ -134,7 +134,7 @@ export default function HomePage() {
 
   const faqSchema = generateFAQSchema(faqs);
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilot.io' },
+    { name: 'Home', url: 'https://timepilots.netlify.app' },
   ]);
 
   return (

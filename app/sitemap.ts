@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 import { cities, countries } from '@/lib/timezone-data';
 
-const BASE_URL = 'https://timepilot.io';
+const BASE_URL = 'https://timepilots.netlify.app';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const sitemapEntries: MetadataRoute.Sitemap = [];

@@ -15,7 +15,7 @@ import {
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://timepilot.io'),
+  metadataBase: new URL('https://timepilots.netlify.app'),
   viewport: {
     width: 'device-width',
     initialScale: 1,
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://timepilot.io',
+    url: 'https://timepilots.netlify.app',
     siteName: 'TimePilot',
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description:
@@ -83,7 +83,10 @@ export const metadata: Metadata = {
   },
   manifest: '/manifest.json',
   alternates: {
-    canonical: 'https://timepilot.io',
+    canonical: 'https://timepilots.netlify.app',
+  },
+  verification: {
+    google: 'iMba3iNH_5vmxhCCOtq8EyrRUqMsPwOKYGRYRoJNIYU',
   },
 };
 
@@ -99,6 +102,19 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Google Analytics */}
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-L7KLXZ0RQK"></script>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-L7KLXZ0RQK');
+            `,
+          }}
+        />
+        {/* Structured Data */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -118,6 +134,7 @@ export default function RootLayout({
           }}
         />
         <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className={`${inter.variable} font-sans antialiased`}>

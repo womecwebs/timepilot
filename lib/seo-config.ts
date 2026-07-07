@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { City } from './timezone-data';
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://timepilot.io';
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://timepilots.netlify.app';
 export const SITE_NAME = 'TimePilot';
 export const SITE_TAGLINE = 'The Smart Global Time & Travel Planning Platform';
 

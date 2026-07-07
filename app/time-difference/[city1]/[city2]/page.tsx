@@ -103,9 +103,9 @@ export default async function TimeDifferencePage({ params }: Props) {
   ];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilot.io' },
-    { name: 'Time Difference', url: 'https://timepilot.io/time-difference' },
-    { name: `${city1.name} vs ${city2.name}`, url: `https://timepilot.io/time-difference/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: 'https://timepilots.netlify.app' },
+    { name: 'Time Difference', url: 'https://timepilots.netlify.app/time-difference' },
+    { name: `${city1.name} vs ${city2.name}`, url: `https://timepilots.netlify.app/time-difference/${city1.citySlug}/${city2.citySlug}` },
   ]);
 
   const faqSchema = generateFAQSchema(faqs);

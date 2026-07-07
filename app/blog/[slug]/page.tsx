@@ -175,7 +175,7 @@ export default async function BlogPostPage({ params }: Props) {
     post.excerpt,
     post.date,
     post.date,
-    `https://timepilot.io/blog/${resolvedParams.slug}`
+    `https://timepilots.netlify.app/blog/${resolvedParams.slug}`
   );
 
   return (

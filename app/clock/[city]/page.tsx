@@ -100,9 +100,9 @@ export default async function CityTimePage({ params }: Props) {
   ];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilot.io' },
-    { name: 'World Clock', url: 'https://timepilot.io/clock' },
-    { name: city.name, url: `https://timepilot.io/clock/${city.citySlug}` },
+    { name: 'Home', url: 'https://timepilots.netlify.app' },
+    { name: 'World Clock', url: 'https://timepilots.netlify.app/clock' },
+    { name: city.name, url: `https://timepilots.netlify.app/clock/${city.citySlug}` },
   ]);
 
   const faqSchema = generateFAQSchema(faqs);
