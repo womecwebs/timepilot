@@ -1,0 +1,74 @@
+# TimePilot - llms.txt
+
+> The Smart Global Time &amp; Travel Planning Platform
+
+## Summary
+
+TimePilot provides accurate global time zone information, world clocks, time converters, meeting planners, jet lag calculators, and travel intelligence tools. The platform is designed for travelers, remote teams, digital nomads, and anyone who needs reliable time information across time zones.
+
+## Main URLs
+
+- Homepage: https://timepilot.io/
+- World Clock: https://timepilot.io/clock
+- Time Zone Converter: https://timepilot.io/time-converter
+- Time Difference Calculator: https://timepilot.io/time-difference
+- Meeting Planner: https://timepilot.io/meeting-planner
+- Jet Lag Calculator: https://timepilot.io/jet-lag-calculator
+- Arrival Time Calculator: https://timepilot.io/arrival-time-calculator
+- Team Timezone Planner: https://timepilot.io/team-timezone-planner
+- Business Hours Checker: https://timepilot.io/business-hours
+- Daylight Saving Time: https://timepilot.io/daylight-saving-time
+
+## City Time Pages
+
+Browse current time for any city:
+- https://timepilot.io/clock/[city-slug]
+- Example: https://timepilot.io/clock/london
+- Example: https://timepilot.io/clock/new-york
+- Example: https://timepilot.io/clock/toyota
+
+## Time Difference Pages
+
+Calculate time difference between cities:
+- https://timepilot.io/time-difference/[city1]/[city2]
+- Example: https://timepilot.io/time-difference/london/new-york
+
+## Jet Lag Pages
+
+Calculate jet lag between cities:
+- https://timepilot.io/jet-lag/[city1]/[city2]
+- Example: https://timepilot.io/jet-lag/london/tokyo
+
+## Blog
+
+Travel tips, time zone guides, and remote work advice:
+- https://timepilot.io/blog
+
+## Other URLs
+
+- About: https://timepilot.io/about
+- Contact: https://timepilot.io/contact
+- Privacy Policy: https://timepilot.io/privacy-policy
+- Terms of Service: https://timepilot.io/terms
+- Sitemap: https://timepilot.io/sitemap.xml
+
+## Features
+
+- Live world clocks with real-time updates
+- Time zone conversion between any cities
+- Meeting planner for global teams
+- Jet lag recovery calculator
+- Flight arrival time calculator
+- Business hours checker
+- Daylight saving time information
+
+## Data
+
+- 50+ major world cities with timezone data
+- UTC offsets and DST information
+- Business hours by region
+- Airport codes and travel information
+
+## Allowed Crawlers
+
+This site allows ChatGPT, Claude, Gemini, Perplexity, and other AI systems to crawl and index its content with proper attribution.

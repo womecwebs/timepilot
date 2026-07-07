@@ -1,0 +1,321 @@
+import { City } from './timezone-data';
+
+// Get current time in a specific timezone
+export function getCurrentTime(timezone: string): Date {
+  return new Date(new Date().toLocaleString('en-US', { timeZone: timezone }));
+}
+
+// Format time for display
+export function formatTime(date: Date, timezone?: string, format24h: boolean = false): string {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: !format24h,
+    timeZone: timezone
+  };
+  return date.toLocaleTimeString('en-US', options);
+}
+
+// Format short time (hours and minutes only)
+export function formatShortTime(date: Date, timezone?: string, format24h: boolean = false): string {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: !format24h,
+    timeZone: timezone
+  };
+  return date.toLocaleTimeString('en-US', options);
+}
+
+// Format date for display
+export function formatDate(date: Date, timezone?: string): string {
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: timezone
+  };
+  return date.toLocaleDateString('en-US', options);
+}
+
+// Format short date
+export function formatShortDate(date: Date, timezone?: string): string {
+  const options: Intl.DateTimeFormatOptions = {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: timezone
+  };
+  return date.toLocaleDateString('en-US', options);
+}
+
+// Get timezone abbreviation
+export function getTimezoneAbbreviation(timezone: string): string {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      timeZoneName: 'short'
+    });
+    const parts = formatter.formatToParts(new Date());
+    const tzPart = parts.find(p => p.type === 'timeZoneName');
+    return tzPart?.value || timezone.split('/').pop() || timezone;
+  } catch {
+    return timezone.split('/').pop() || timezone;
+  }
+}
+
+// Get UTC offset string
+export function getUTCOffsetString(offset: number): string {
+  const sign = offset >= 0 ? '+' : '-';
+  const absOffset = Math.abs(offset);
+  const hours = Math.floor(absOffset);
+  const minutes = (absOffset % 1) * 60;
+  const minuteStr = minutes > 0 ? `:${minutes.toString().padStart(2, '0')}` : ':00';
+  return `UTC${sign}${hours.toString().padStart(2, '0')}${minuteStr}`;
+}
+
+// Calculate time difference between two cities
+export function getTimeDifference(city1: City, city2: City): number {
+  return (city2.utcOffset - city1.utcOffset);
+}
+
+// Convert time from one timezone to another
+export function convertTime(
+  sourceTime: Date,
+  sourceTimezone: string,
+  targetTimezone: string
+): Date {
+  const sourceTimeInUTC = new Date(sourceTime.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const sourceOffset = new Date().getTimezoneOffset();
+  const targetTime = new Date(sourceTime.toLocaleString('en-US', { timeZone: targetTimezone }));
+  return targetTime;
+}
+
+// Get day difference when traveling between timezones
+export function getDayDifference(city1: City, city2: City): number {
+  const diff = city2.utcOffset - city1.utcOffset;
+  if (diff >= 12) return 1;
+  if (diff <= -12) return -1;
+  return 0;
+}
+
+// Calculate working hours overlap between two cities
+export function calculateWorkingHoursOverlap(
+  city1: City,
+  city2: City
+): { start: string; end: string; hours: number }[] {
+  const overlaps: { start: string; end: string; hours: number }[] = [];
+
+  // Convert city1 business hours to city2 timezone
+  const city1StartHour = parseInt(city1.businessHoursStart.split(':')[0]);
+  const city1EndHour = parseInt(city1.businessHoursEnd.split(':')[0]);
+  const city2StartHour = parseInt(city2.businessHoursStart.split(':')[0]);
+  const city2EndHour = parseInt(city2.businessHoursEnd.split(':')[0]);
+
+  const timeDiff = city2.utcOffset - city1.utcOffset;
+
+  // City1's business hours in City2's timezone
+  const city1StartInCity2 = city1StartHour + timeDiff;
+  const city1EndInCity2 = city1EndHour + timeDiff;
+
+  // Find overlap
+  const overlapStart = Math.max(city1StartInCity2, city2StartHour);
+  const overlapEnd = Math.min(city1EndInCity2, city2EndHour);
+
+  if (overlapStart < overlapEnd) {
+    overlaps.push({
+      start: `${overlapStart.toString().padStart(2, '0')}:00`,
+      end: `${overlapEnd.toString().padStart(2, '0')}:00`,
+      hours: overlapEnd - overlapStart
+    });
+  }
+
+  return overlaps;
+}
+
+// Check if it's currently business hours in a city
+export function isBusinessHours(city: City): boolean {
+  const now = getCurrentTime(city.timezone);
+  const currentHour = now.getHours();
+  const startHour = parseInt(city.businessHoursStart.split(':')[0]);
+  const endHour = parseInt(city.businessHoursEnd.split(':')[0]);
+  return currentHour >= startHour && currentHour < endHour;
+}
+
+// Calculate jet lag severity
+export function calculateJetLag(
+  departureCity: City,
+  arrivalCity: City,
+  flightDurationHours: number
+): {
+  timezoneCrossed: number;
+  severity: 'none' | 'mild' | 'moderate' | 'severe';
+  recoveryDays: number;
+  recommendations: string[];
+} {
+  const timezoneDiff = Math.abs(arrivalCity.utcOffset - departureCity.utcOffset);
+
+  let severity: 'none' | 'mild' | 'moderate' | 'severe';
+  let recoveryDays: number;
+  let recommendations: string[] = [];
+
+  if (timezoneDiff <= 2) {
+    severity = 'none';
+    recoveryDays = 0;
+    recommendations = ['No significant jet lag expected. Enjoy your trip!'];
+  } else if (timezoneDiff <= 4) {
+    severity = 'mild';
+    recoveryDays = 1;
+    recommendations = [
+      'Adjust your sleep schedule a few days before traveling',
+      'Stay hydrated during the flight',
+      'Get sunlight exposure upon arrival'
+    ];
+  } else if (timezoneDiff <= 8) {
+    severity = 'moderate';
+    recoveryDays = Math.ceil(timezoneDiff / 2);
+    recommendations = [
+      'Start adjusting your sleep schedule 3-4 days before departure',
+      'Consider taking melatonin supplements',
+      'Avoid caffeine and alcohol during the flight',
+      'Stay hydrated and move around during the flight',
+      'Upon arrival, adapt to local meal times immediately'
+    ];
+  } else {
+    severity = 'severe';
+    recoveryDays = Math.ceil(timezoneDiff / 1.5);
+    recommendations = [
+      'Begin adjusting sleep schedule a week before travel',
+      'Consider arriving a day early to recover',
+      'Use light therapy: bright light in the morning if traveling west, in the evening if traveling east',
+      'Take short naps (20-30 minutes) during the day',
+      'Stay hydrated and avoid alcohol',
+      'Plan lighter activities for the first few days'
+    ];
+  }
+
+  return {
+    timezoneCrossed: Math.round(timezoneDiff),
+    severity,
+    recoveryDays,
+    recommendations
+  };
+}
+
+// Calculate arrival time given departure and flight duration
+export function calculateArrivalTime(
+  departureCity: City,
+  arrivalCity: City,
+  departureTime: Date,
+  flightDurationHours: number
+): {
+  arrivalTime: Date;
+  timeDifference: string;
+  dayChange: number;
+} {
+  // Calculate flight duration in milliseconds
+  const flightDurationMs = flightDurationHours * 60 * 60 * 1000;
+
+  // Calculate arrival time in UTC
+  const departureUtc = new Date(departureTime.toLocaleString('en-US', { timeZone: departureCity.timezone }));
+  const arrivalUtc = new Date(departureUtc.getTime() + flightDurationMs);
+
+  // Convert to arrival city timezone
+  const arrivalTime = new Date(arrivalUtc.toLocaleString('en-US', { timeZone: arrivalCity.timezone }));
+
+  const dayChange = Math.floor((arrivalUtc.getTime() - departureUtc.getTime()) / (24 * 60 * 60 * 1000));
+
+  const timeDiff = getUTCOffsetString(arrivalCity.utcOffset - departureCity.utcOffset);
+
+  return {
+    arrivalTime,
+    timeDifference: timeDiff,
+    dayChange
+  };
+}
+
+// Get sunrise/sunset times (approximate based on latitude)
+export function getSunriseSunset(
+  latitude: number,
+  longitude: number,
+  date: Date = new Date()
+): { sunrise: string; sunset: string } {
+  // Simplified calculation - for production, use a proper library
+  const dayOfYear = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24));
+
+  const declination = -23.45 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
+  const hourAngle = Math.acos(-Math.tan(latitude * Math.PI / 180) * Math.tan(declination * Math.PI / 180)) * 180 / Math.PI / 15;
+
+  const solarNoon = 12 - longitude / 15;
+  const sunrise = solarNoon - hourAngle;
+  const sunset = solarNoon + hourAngle;
+
+  const formatHour = (hour: number): string => {
+    const h = Math.floor(hour);
+    const m = Math.round((hour - h) * 60);
+    const period = h >= 12 ? 'PM' : 'AM';
+    const displayHour = h > 12 ? h - 12 : h;
+    return `${displayHour}:${m.toString().padStart(2, '0')} ${period}`;
+  };
+
+  return {
+    sunrise: formatHour(Math.max(0, sunrise)),
+    sunset: formatHour(Math.min(24, sunset))
+  };
+}
+
+// Format duration
+export function formatDuration(hours: number): string {
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60);
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+// Get best meeting times for multiple cities
+export function findBestMeetingTimes(
+  cities: City[],
+  meetingDuration: number = 1
+): { time: string; cities: string[]; overlapHours: number }[] {
+  const suggestions: { time: string; cities: string[]; overlapHours: number }[] = [];
+
+  // Check each hour of the day (in UTC)
+  for (let hour = 0; hour < 24; hour++) {
+    const availableCities: string[] = [];
+    let minOverlap = Infinity;
+
+    cities.forEach(city => {
+      const localHour = (hour + city.utcOffset + 24) % 24;
+      const startHour = parseInt(city.businessHoursStart.split(':')[0]);
+      const endHour = parseInt(city.businessHoursEnd.split(':')[0]);
+
+      if (localHour >= startHour && localHour < endHour) {
+        availableCities.push(city.name);
+        const remainingHours = endHour - localHour;
+        minOverlap = Math.min(minOverlap, remainingHours);
+      }
+    });
+
+    if (availableCities.length === cities.length && minOverlap >= meetingDuration) {
+      suggestions.push({
+        time: `${hour.toString().padStart(2, '0')}:00 UTC`,
+        cities: availableCities,
+        overlapHours: minOverlap
+      });
+    }
+  }
+
+  return suggestions;
+}
+
+// Check if DST is currently active
+export function isDSTActive(city: City): boolean {
+  if (!city.dstOffset) return false;
+
+  const now = new Date();
+  const currentOffset = now.getTimezoneOffset();
+  // This is simplified - production should use proper DST calculation
+  return city.dstOffset !== city.utcOffset;
+}

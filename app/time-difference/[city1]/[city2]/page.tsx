@@ -1,0 +1,315 @@
+import { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import {
+  cities,
+  getCityBySlug,
+  City,
+} from '@/lib/timezone-data';
+import {
+  getTimeDifference,
+  getUTCOffsetString,
+  calculateWorkingHoursOverlap,
+  getTimezoneAbbreviation,
+  findBestMeetingTimes,
+} from '@/lib/timezone-utils';
+import {
+  generateTimeDifferenceMetadata,
+  generateBreadcrumbSchema,
+  generateFAQSchema,
+} from '@/lib/seo-config';
+import { FlightsHotelsRow } from '@/components/affiliate-cards';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Calculator,
+  Clock,
+  Globe,
+  Briefcase,
+  ArrowRight,
+  CalendarDays,
+} from 'lucide-react';
+
+interface Props {
+  params: Promise<{ city1: string; city2: string }>;
+}
+
+export async function generateStaticParams() {
+  const pairs: { city1: string; city2: string }[] = [];
+  const majorCities = cities.slice(0, 20);
+
+  majorCities.forEach((c1) => {
+    majorCities.forEach((c2) => {
+      if (c1.id !== c2.id) {
+        pairs.push({ city1: c1.citySlug, city2: c2.citySlug });
+      }
+    });
+  });
+
+  return pairs;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const resolvedParams = await params;
+  const city1Data = getCityBySlug(resolvedParams.city1);
+  const city2Data = getCityBySlug(resolvedParams.city2);
+
+  if (!city1Data || !city2Data) return {};
+  return generateTimeDifferenceMetadata(city1Data, city2Data);
+}
+
+export default async function TimeDifferencePage({ params }: Props) {
+  const resolvedParams = await params;
+  const city1 = getCityBySlug(resolvedParams.city1);
+  const city2 = getCityBySlug(resolvedParams.city2);
+
+  if (!city1 || !city2) {
+    notFound();
+  }
+
+  const timeDiff = getTimeDifference(city1, city2);
+  const overlap = calculateWorkingHoursOverlap(city1, city2);
+  const meetingTimes = findBestMeetingTimes([city1, city2]);
+
+  const isAhead = timeDiff >= 0;
+  const aheadText = `${city2.name} is ${Math.abs(timeDiff)} hours ${isAhead ? 'ahead of' : 'behind'} ${city1.name}`;
+
+  const faqs = [
+    {
+      question: `What is the time difference between ${city1.name} and ${city2.name}?`,
+      answer: `The time difference between ${city1.name} and ${city2.name} is ${Math.abs(timeDiff)} hours. ${city2.name} is ${isAhead ? 'ahead of' : 'behind'} ${city1.name}.`,
+    },
+    {
+      question: `When it is 12 PM in ${city1.name}, what time is it in ${city2.name}?`,
+      answer: `When it is 12:00 PM in ${city1.name}, it is ${(() => {
+        const offset = timeDiff;
+        const hours = (12 + offset + 24) % 24;
+        if (hours === 0) return '12:00 AM (midnight)';
+        if (hours === 12) return '12:00 PM (noon)';
+        return hours > 12 ? `${hours - 12}:00 PM` : `${hours}:00 AM`;
+      })()} in ${city2.name}.`,
+    },
+    {
+      question: `What are the overlapping business hours between ${city1.name} and ${city2.name}?`,
+      answer: overlap.length > 0
+        ? `The overlapping business hours are ${overlap.map(o => `${o.start} - ${o.end}`).join(', ')} (${city1.name} time), giving ${overlap.reduce((acc, o) => acc + o.hours, 0)} hours of overlap.`
+        : `${city1.name} and ${city2.name} have no overlapping business hours without adjusting schedules.`,
+    },
+  ];
+
+  const breadcrumbSchema = generateBreadcrumbSchema([
+    { name: 'Home', url: 'https://timepilot.io' },
+    { name: 'Time Difference', url: 'https://timepilot.io/time-difference' },
+    { name: `${city1.name} vs ${city2.name}`, url: `https://timepilot.io/time-difference/${city1.citySlug}/${city2.citySlug}` },
+  ]);
+
+  const faqSchema = generateFAQSchema(faqs);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+
+      {/* Breadcrumb */}
+      <nav className="container mx-auto px-4 py-4">
+        <ol className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
+          <li>
+            <Link href="/" className="hover:text-foreground">Home</Link>
+          </li>
+          <li>/</li>
+          <li>
+            <Link href="/time-difference" className="hover:text-foreground">
+              Time Difference
+            </Link>
+          </li>
+          <li>/</li>
+          <li className="text-foreground">
+            {city1.name} vs {city2.name}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="max-w-3xl mx-auto text-center mb-12">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
+            <Calculator className="h-8 w-8 text-primary" />
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+            Time Difference: {city1.name} and {city2.name}
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Compare time zones, calculate hours difference, and find overlapping business hours.
+          </p>
+        </div>
+
+        {/* Main Result */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <Card className="border-primary/50">
+            <CardContent className="pt-8 pb-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center text-center">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-2">{city1.name}</div>
+                  <div className="text-2xl font-bold">{getTimezoneAbbreviation(city1.timezone)}</div>
+                  <div className="text-muted-foreground">{getUTCOffsetString(city1.utcOffset)}</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className="text-5xl font-bold text-primary mb-2">
+                    {Math.abs(timeDiff)}
+                  </div>
+                  <div className="text-lg">hours</div>
+                  <div className="text-sm text-muted-foreground mt-1">
+                    {isAhead ? 'ahead' : 'behind'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground mb-2">{city2.name}</div>
+                  <div className="text-2xl font-bold">{getTimezoneAbbreviation(city2.timezone)}</div>
+                  <div className="text-muted-foreground">{getUTCOffsetString(city2.utcOffset)}</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Conversion Table */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <Card>
+            <CardHeader>
+              <CardTitle>Time Conversion Table</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="py-3 px-4 text-left font-medium">{city1.name}</th>
+                      <th className="py-3 px-4 text-left font-medium">{city2.name}</th>
+                      <th className="py-3 px-4 text-left font-medium"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => {
+                      const targetHour = (hour + timeDiff + 24) % 24;
+                      const getSourceTime = (h: number) => {
+                        const period = h >= 12 ? 'PM' : 'AM';
+                        const displayH = h % 12 || 12;
+                        return `${displayH}:00 ${period}`;
+                      };
+                      return (
+                        <tr key={hour} className="border-b last:border-0">
+                          <td className="py-3 px-4">{getSourceTime(hour)}</td>
+                          <td className="py-3 px-4">{getSourceTime(targetHour)}</td>
+                          <td className="py-3 px-4">
+                            {hour >= 9 && hour < 18 ? (
+                              <span className="text-xs bg-primary/10 px-2 py-1 rounded">
+                                Business Hours ({city1.name})
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Overlapping Business Hours */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Briefcase className="h-5 w-5" />
+                Overlapping Business Hours
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground mb-4">
+                {city1.name} business hours: {city1.businessHoursStart} - {city1.businessHoursEnd} |{' '}
+                {city2.name} business hours: {city2.businessHoursStart} - {city2.businessHoursEnd}
+              </p>
+              {overlap.length > 0 ? (
+                <div className="space-y-3">
+                  {overlap.map((o, i) => (
+                    <div
+                      key={i}
+                      className="p-4 rounded-lg bg-green-500/10 border border-green-500/30"
+                    >
+                      <div className="font-semibold">
+                        {o.start} - {o.end} ({city1.name} time)
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {o.hours} hours of overlap
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 rounded-lg bg-orange-500/10 border border-orange-500/30">
+                  <div className="font-semibold text-orange-700 dark:text-orange-400">
+                    No Overlapping Business Hours
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    Consider adjusting schedules for better collaboration.
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Actions */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <Button asChild className="flex-1">
+              <Link href={`/meeting-planner/${city1.citySlug}/${city2.citySlug}`}>
+                <CalendarDays className="mr-2 h-4 w-4" />
+                Schedule a Meeting
+              </Link>
+            </Button>
+            <Button variant="outline" asChild className="flex-1">
+              <Link href={`/jet-lag/${city1.citySlug}/${city2.citySlug}`}>
+                <Clock className="mr-2 h-4 w-4" />
+                Jet Lag Calculator
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {/* FAQ */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <h2 className="text-xl font-bold mb-4">Frequently Asked Questions</h2>
+          <div className="space-y-4">
+            {faqs.map((faq, i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <h3 className="font-semibold mb-2">{faq.question}</h3>
+                  <p className="text-muted-foreground">{faq.answer}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Travel Links */}
+        <div className="max-w-3xl mx-auto">
+          <FlightsHotelsRow />
+        </div>
+      </div>
+    </>
+  );
+}
