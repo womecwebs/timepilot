@@ -16,9 +16,13 @@ import {
   getSunriseSunset,
   isDSTActive,
   getTimeDifference,
+  getNextTimezoneTransition,
 } from '@/lib/timezone-utils';
 import { LiveClock } from '@/components/live-clock';
 import { CityTravelAffiliates, JetLagAffiliates } from '@/components/affiliate-cards';
+import { WeatherCard } from '@/components/weather-card';
+import { CityTimeInsights } from '@/components/city-time-insights';
+import { cityEditorial } from '@/lib/city-content';
 import {
   generateCityMetadata,
   generateBreadcrumbSchema,
@@ -82,6 +86,11 @@ export default async function CityTimePage({ params }: Props) {
   const { sunrise, sunset } = getSunriseSunset(city.latitude, city.longitude, now);
   const isDST = isDSTActive(city);
   const cityObservesDST = observesDST(city.timezone);
+  const nextTransition = getNextTimezoneTransition(city.timezone);
+  const referenceCity = city.citySlug === 'london' ? 'new-york' : 'london';
+  const referenceName = referenceCity === 'london' ? 'London' : 'New York';
+  const cityIndex = cities.findIndex(item => item.id === city.id);
+  const pairIsCurated = cityIndex < 20;
 
   const faqs = [
     {
@@ -194,6 +203,9 @@ export default async function CityTimePage({ params }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column - City Info */}
           <div className="lg:col-span-2 space-y-8">
+            <WeatherCard city={city.name} citySlug={city.citySlug} latitude={city.latitude} longitude={city.longitude} timezone={city.timezone} />
+            <CityTimeInsights city={city} />
+            {cityEditorial[city.citySlug] && <section className="rounded-lg border p-5"><h2 className="text-xl font-bold mb-2">Understanding {city.name} time</h2><p className="text-muted-foreground">{cityEditorial[city.citySlug]}</p></section>}
             {/* Time Zone Information */}
             <section>
               <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
@@ -208,6 +220,7 @@ export default async function CityTimePage({ params }: Props) {
                   label="Daylight Saving"
                   value={cityObservesDST ? (isDST ? 'Active now' : 'Observed seasonally') : 'Not observed'}
                 />
+                {nextTransition && <StatCard label="Next offset change" value={`${formatShortDate(nextTransition.at, city.timezone)} (${getUTCOffsetString(nextTransition.fromOffset)} → ${getUTCOffsetString(nextTransition.toOffset)})`} />}
                 {city.dstStart && (
                   <StatCard label="DST Start" value={city.dstStart} />
                 )}
@@ -256,15 +269,15 @@ export default async function CityTimePage({ params }: Props) {
               <h2 className="text-2xl font-bold mb-4">Plan with {city.name}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Link
-                  href={`/time-difference/${city.citySlug}/london`}
+                  href={pairIsCurated ? `/time-difference/${city.citySlug}/${referenceCity}` : '/time-difference'}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
-                    Time Difference with London
+                    Time Difference with {referenceName}
                     <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    {getTimeDifference(city, cities.find(c => c.id === 'london')!)} hours difference
+                    {getTimeDifference(city, cities.find(c => c.id === referenceCity)!)} hours difference
                   </div>
                 </Link>
                 <Link
@@ -280,7 +293,7 @@ export default async function CityTimePage({ params }: Props) {
                   </div>
                 </Link>
                 <Link
-                  href={`/jet-lag/${city.citySlug}/london`}
+                  href={cityIndex < 15 ? `/jet-lag/${city.citySlug}/${referenceCity}` : '/jet-lag-calculator'}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
@@ -288,11 +301,11 @@ export default async function CityTimePage({ params }: Props) {
                     <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    Calculate jet lag from London
+                    Calculate jet lag from {referenceName}
                   </div>
                 </Link>
                 <Link
-                  href={`/meeting-planner/${city.citySlug}/london`}
+                  href={cityIndex < 10 ? `/meeting-planner/${city.citySlug}/${referenceCity}` : '/meeting-planner'}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
@@ -300,7 +313,7 @@ export default async function CityTimePage({ params }: Props) {
                     <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    Schedule with London
+                    Schedule with {referenceName}
                   </div>
                 </Link>
               </div>
@@ -318,6 +331,7 @@ export default async function CityTimePage({ params }: Props) {
                 ))}
               </div>
             </section>
+            <section className="text-sm text-muted-foreground border-t pt-5"><p>Timezone calculations use the IANA identifier <code>{city.timezone}</code> at the relevant instant. <Link href="/methodology" className="text-primary hover:underline">Read the methodology</Link> or <Link href="/corrections" className="text-primary hover:underline">report a correction</Link>.</p></section>
           </div>
 
           {/* Right Column - Related & Travel */}

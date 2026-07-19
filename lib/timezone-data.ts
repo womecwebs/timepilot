@@ -1327,5 +1327,12 @@ export function searchCities(query: string): City[] {
 export function getRelatedCities(city: City, limit: number = 5): City[] {
   return cities
     .filter(c => c.id !== city.id)
+    .sort((a, b) => {
+      const score = (candidate: City) =>
+        (candidate.country === city.country ? 100 : 0) +
+        (candidate.timezone.split('/')[0] === city.timezone.split('/')[0] ? 25 : 0) -
+        Math.abs(candidate.utcOffset - city.utcOffset) * 5 + Math.log10(candidate.population);
+      return score(b) - score(a);
+    })
     .slice(0, limit);
 }

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "verify:seo": "node scripts/verify-seo.mjs"
+    "verify:seo": "node scripts/verify-seo.mjs",
+    "crawl:seo": "node scripts/seo-crawl.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

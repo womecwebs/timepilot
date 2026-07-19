@@ -8,6 +8,10 @@ const footerLinks = {
     { name: 'Time Difference', href: '/time-difference' },
     { name: 'Meeting Planner', href: '/meeting-planner' },
     { name: 'Jet Lag Calculator', href: '/jet-lag-calculator' },
+    { name: 'World Weather', href: '/weather' },
+    { name: 'City Pair Directories', href: '/time-difference/city-pairs' },
+    { name: 'Meeting Pair Directory', href: '/meeting-planner/city-pairs' },
+    { name: 'Jet Lag Pair Directory', href: '/jet-lag/city-pairs' },
   ],
   cities: [
     { name: 'Time in London', href: '/clock/london' },
@@ -20,6 +24,10 @@ const footerLinks = {
     { name: 'About', href: '/about' },
     { name: 'Blog', href: '/blog' },
     { name: 'Contact', href: '/contact' },
+    { name: 'Methodology', href: '/methodology' },
+    { name: 'Editorial Policy', href: '/editorial-policy' },
+    { name: 'Guides', href: '/guides' },
+    { name: 'Free Widget', href: '/widgets' },
   ],
   legal: [
     { name: 'Privacy Policy', href: '/privacy-policy' },

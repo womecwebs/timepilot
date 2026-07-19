@@ -3,6 +3,8 @@
 **Created:** 2026-07-19  
 **Starting point:** Canonicals, sitemap accuracy, IANA/DST calculations, broken metadata assets, and automated SEO verification are implemented and production-build verified.
 
+> **Implementation update (2026-07-19):** The deployable product/engineering scope in this roadmap is implemented: rendered SEO crawler and CI gate, date/DST-aware converter, richer city and pair templates, trust pages, guide hubs, internal pair directories, analytics events, calendar export, and an embeddable overlap widget. Weather was added as an additional tool and to every city page. Items that require future traffic, Search Console exports, outreach, trademark counsel, or a domain-owner decision remain operational work rather than code.
+
 ## Objective
 
 Turn TimePilot from a large collection of technically available routes into the most useful, trustworthy, and cited workflow for comparing time across cities. The primary business goal is sustained growth toward 1,000 qualified organic visits per day; the operational goal is increasing useful top-10 rankings, not increasing raw page count.

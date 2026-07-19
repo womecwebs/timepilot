@@ -21,6 +21,7 @@ import {
   ArrowRight,
   MapPin,
   Globe,
+  CloudSun,
 } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -28,6 +29,13 @@ export const metadata: Metadata = {
 };
 
 const featuredTools = [
+  {
+    name: 'World Weather',
+    href: '/weather',
+    icon: CloudSun,
+    description: 'Check current model conditions and seven-day forecasts for major cities.',
+    shortDesc: 'Weather by city',
+  },
   {
     name: 'World Clock',
     href: '/clock',

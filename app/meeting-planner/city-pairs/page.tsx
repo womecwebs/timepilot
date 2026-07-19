@@ -1,0 +1,3 @@
+import type { Metadata } from 'next'; import { PairDirectory } from '@/components/pair-directory';
+export const metadata: Metadata = { title: 'Meeting Planner City Pair Directory', description: 'Browse working-hour overlap planners for popular city pairs.', alternates: { canonical: '/meeting-planner/city-pairs' } };
+export default function Page(){return <main className="container mx-auto px-4 py-12"><h1 className="text-4xl font-bold">Meeting Planner City Pairs</h1><p className="mt-3 text-muted-foreground">Find direction-aware working-hour overlap for curated major-city pairs.</p><PairDirectory base="meeting-planner" limit={10}/></main>}

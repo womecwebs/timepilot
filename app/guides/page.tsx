@@ -1,0 +1,8 @@
+import Link from 'next/link';
+const hubs = [
+  { title: 'World Clock', href: '/clock', text: 'Explore current city times, timezone identifiers, seasonal clock changes, local weather, and visitor-local comparisons.' },
+  { title: 'Time Conversion', href: '/time-converter', text: 'Convert a selected local date and time while accounting for daylight-saving gaps, overlaps, and day rollover.' },
+  { title: 'Global Meetings', href: '/meeting-planner', text: 'Compare working windows, find overlap, share a city-pair plan, and export an example calendar event.' },
+  { title: 'Jet Lag and Travel Time', href: '/jet-lag-calculator', text: 'Use direction-aware planning estimates with a clear educational—not medical—scope.' },
+];
+export default function GuidesPage() { return <div className="container mx-auto px-4 py-12"><div className="max-w-3xl"><h1 className="text-4xl font-bold">Global Time Planning Guides</h1><p className="mt-4 text-lg text-muted-foreground">Choose a task-focused hub. Each combines a working tool with methodology and related city resources.</p></div><div className="grid md:grid-cols-2 gap-5 mt-10">{hubs.map(hub => <Link key={hub.href} href={hub.href} className="rounded-xl border p-6 hover:border-primary"><h2 className="text-2xl font-bold">{hub.title}</h2><p className="mt-2 text-muted-foreground">{hub.text}</p><span className="text-primary mt-4 inline-block">Open hub →</span></Link>)}</div><section className="max-w-3xl mt-12 prose prose-neutral dark:prose-invert"><h2>How the tools stay consistent</h2><p>All time tools share the same city and IANA timezone data layer. Date-specific offsets are calculated for the selected instant. Read the <Link href="/methodology">methodology</Link> for limitations and sources.</p></section></div>; }

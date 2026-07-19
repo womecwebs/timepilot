@@ -20,6 +20,7 @@ import {
   generateFAQSchema,
 } from '@/lib/seo-config';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
+import { PairDatePlanner } from '@/components/pair-date-planner';
 import {
   Card,
   CardContent,
@@ -183,6 +184,8 @@ export default async function TimeDifferencePage({ params }: Props) {
             </CardContent>
           </Card>
         </div>
+
+        <PairDatePlanner city1={city1} city2={city2} />
 
         {/* Conversion Table */}
         <div className="max-w-3xl mx-auto mb-12">

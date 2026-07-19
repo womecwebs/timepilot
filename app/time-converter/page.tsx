@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CitySearch } from '@/components/city-search';
 import { cities, City } from '@/lib/timezone-data';
 import {
@@ -10,6 +10,7 @@ import {
   getTimezoneOffset,
   getTimezoneOffsetString,
   zonedDateTimeToUtc,
+  analyzeZonedDateTime,
 } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +30,7 @@ import {
   Calendar,
   ChevronRight,
 } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics';
 
 export default function TimeConverterPage() {
   const [sourceCity, setSourceCity] = useState<City | null>(null);
@@ -36,12 +38,24 @@ export default function TimeConverterPage() {
   const [hours, setHours] = useState('12');
   const [minutes, setMinutes] = useState('00');
   const [period, setPeriod] = useState<'AM' | 'PM'>('AM');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [format24h, setFormat24h] = useState(false);
+  const [timeWarning, setTimeWarning] = useState<string | null>(null);
   const [convertedTime, setConvertedTime] = useState<{
     sourceTime: Date;
     targetTime: Date;
     timeDiff: number;
     dayChange: number;
   } | null>(null);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const from = cities.find(city => city.citySlug === query.get('from'));
+    const to = cities.find(city => city.citySlug === query.get('to'));
+    if (from) setSourceCity(from);
+    if (to) setTargetCity(to);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '')) setDate(query.get('date')!);
+  }, []);
 
   const handleConvert = () => {
     if (!sourceCity || !targetCity) return;
@@ -52,15 +66,17 @@ export default function TimeConverterPage() {
       ? 0
       : parseInt(hours);
 
-    const now = new Date();
-    const sourceDateParts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: sourceCity.timezone,
-      year: 'numeric', month: 'numeric', day: 'numeric',
-    }).formatToParts(now);
-    const part = (type: Intl.DateTimeFormatPartTypes) =>
-      Number(sourceDateParts.find(item => item.type === type)?.value);
-    const sourceTime = zonedDateTimeToUtc({
-      year: part('year'), month: part('month'), day: part('day'),
+    const [year, month, day] = date.split('-').map(Number);
+    const analysis = analyzeZonedDateTime({ year, month, day, hour: hour24, minute: parseInt(minutes) }, sourceCity.timezone);
+    if (analysis.status === 'nonexistent') {
+      setConvertedTime(null);
+      setTimeWarning('This local time does not exist because the clock moves forward. Choose a later time.');
+      trackEvent('converter_invalid_dst_gap', { timezone: sourceCity.timezone });
+      return;
+    }
+    setTimeWarning(analysis.status === 'ambiguous' ? 'This local time occurs twice when clocks move back. The earlier occurrence is shown.' : null);
+    const sourceTime = analysis.instants[0] || zonedDateTimeToUtc({
+      year, month, day,
       hour: hour24, minute: parseInt(minutes),
     }, sourceCity.timezone);
     const targetTime = sourceTime;
@@ -84,12 +100,29 @@ export default function TimeConverterPage() {
       timeDiff,
       dayChange,
     });
+    const query = new URLSearchParams({ from: sourceCity.citySlug, to: targetCity.citySlug, date });
+    window.history.replaceState(null, '', `/time-converter?${query}`);
+    trackEvent('converter_complete', { from: sourceCity.citySlug, to: targetCity.citySlug, date });
   };
 
   const swapCities = () => {
     const temp = sourceCity;
     setSourceCity(targetCity);
     setTargetCity(temp);
+    trackEvent('converter_swap');
+  };
+
+  const shareResult = async () => {
+    const url = window.location.href;
+    if (navigator.share) await navigator.share({ title: 'TimePilot conversion', url });
+    else await navigator.clipboard.writeText(url);
+    trackEvent('converter_share');
+  };
+
+  const copyResult = async () => {
+    if (!convertedTime || !sourceCity || !targetCity) return;
+    await navigator.clipboard.writeText(`${date} ${hours}:${minutes} ${period} in ${sourceCity.name} = ${formatShortTime(convertedTime.targetTime, targetCity.timezone, format24h)} in ${targetCity.name}`);
+    trackEvent('converter_copy');
   };
 
   return (
@@ -164,7 +197,8 @@ export default function TimeConverterPage() {
 
           {/* Time Input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">Time</label>
+            <label className="text-sm font-medium" htmlFor="conversion-date">Date and time in the source city</label>
+            <input id="conversion-date" type="date" value={date} onChange={event => setDate(event.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
             <div className="flex gap-2 flex-wrap">
               <Select value={hours} onValueChange={setHours}>
                 <SelectTrigger className="w-24">
@@ -200,6 +234,7 @@ export default function TimeConverterPage() {
                 </SelectContent>
               </Select>
             </div>
+            {timeWarning && <p className="text-sm text-orange-700 dark:text-orange-300" role="alert">{timeWarning}</p>}
           </div>
 
           {/* Convert Button */}
@@ -247,7 +282,7 @@ export default function TimeConverterPage() {
                     {targetCity.name}
                   </div>
                   <div className="text-3xl font-bold font-mono text-primary">
-                    {formatShortTime(convertedTime.targetTime, targetCity.timezone, false)}
+                    {formatShortTime(convertedTime.targetTime, targetCity.timezone, format24h)}
                   </div>
                   <div className="text-sm text-muted-foreground mt-2">
                     {getTimezoneAbbreviation(targetCity.timezone)}
@@ -269,6 +304,11 @@ export default function TimeConverterPage() {
                     {convertedTime.dayChange > 0 ? 'ahead' : 'behind'} in {targetCity.name}
                   </div>
                 )}
+              </div>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button variant="outline" onClick={() => setFormat24h(value => !value)}>{format24h ? 'Use 12-hour time' : 'Use 24-hour time'}</Button>
+                <Button variant="outline" onClick={copyResult}>Copy result</Button>
+                <Button variant="outline" onClick={shareResult}>Share conversion</Button>
               </div>
             </CardContent>
           </Card>
@@ -354,6 +394,14 @@ export default function TimeConverterPage() {
           </div>
         </div>
       </div>
+      <section className="max-w-3xl mx-auto mt-12 prose prose-neutral dark:prose-invert">
+        <h2>Accurate date-aware time conversion</h2>
+        <p>TimePilot uses IANA timezone rules for the selected date. City abbreviations such as CST can be ambiguous, while fixed UTC offsets do not account for seasonal clock changes. Selecting cities and a date lets the converter apply the relevant local rule.</p>
+        <h2>What happens during daylight-saving changes?</h2>
+        <p>When clocks move forward, a range of local times may not exist. When clocks move back, one local time can occur twice. The converter detects these cases and explains the assumption instead of silently applying a permanent offset.</p>
+        <h2>Privacy</h2>
+        <p>Conversions run in your browser. Shareable URLs contain only the selected city slugs and date; no account or personal itinerary is required.</p>
+      </section>
     </div>
   );
 }

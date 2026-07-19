@@ -243,7 +243,7 @@ export default async function JetLagPage({ params }: Props) {
         <div className="max-w-3xl mx-auto mb-12">
           <h2 className="text-xl font-bold mb-4">Related Tools</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link href={`/arrival-time/${city1.citySlug}-to-${city2.citySlug}`}>
+            <Link href="/arrival-time-calculator">
               <Button variant="outline" className="w-full">
                 <Clock className="mr-2 h-4 w-4" />
                 Calculate Arrival Time

@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/team-timezone-planner',
     '/business-hours',
     '/daylight-saving-time',
+    '/weather',
   ];
 
   tools.forEach((path) => {
@@ -39,6 +40,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/affiliate-disclosure',
     '/disclaimer',
     '/blog',
+    '/methodology',
+    '/editorial-policy',
+    '/corrections',
+    '/guides',
+    '/widgets',
+    '/time-difference/city-pairs',
+    '/jet-lag/city-pairs',
+    '/meeting-planner/city-pairs',
   ];
 
   staticPages.forEach((path) => {
@@ -50,10 +59,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogPosts = [
     ['how-to-beat-jet-lag-guide', '2024-01-15'],
     ['best-tools-for-remote-teams', '2024-01-10'],
-    ['understanding-daylight-saving-time', '2024-01-05'],
-    ['scheduling-meetings-across-zones', '2024-01-01'],
-    ['digital-nomad-time-zone-tips', '2023-12-28'],
-    ['world-time-zones-explained', '2023-12-20'],
   ] as const;
 
   blogPosts.forEach(([slug, modified]) => {
@@ -80,6 +85,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         });
       }
     });
+  });
+
+  sitemapEntries.push({
+    url: `${BASE_URL}/time-difference/berlin/san-francisco`,
   });
 
   // Jet lag pages (major combinations)

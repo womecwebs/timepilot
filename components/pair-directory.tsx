@@ -1,0 +1,3 @@
+import Link from 'next/link';
+import { cities } from '@/lib/timezone-data';
+export function PairDirectory({ base, limit }: { base: 'time-difference' | 'jet-lag' | 'meeting-planner'; limit: number }) { const selected = cities.slice(0, limit); return <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-8">{selected.flatMap(from => selected.filter(to => to.id !== from.id).map(to => <Link key={`${from.id}-${to.id}`} href={`/${base}/${from.citySlug}/${to.citySlug}`} className="rounded-lg border p-3 text-sm hover:border-primary"><strong>{from.name}</strong> to <strong>{to.name}</strong></Link>))}</div>; }

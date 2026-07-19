@@ -36,6 +36,7 @@ import {
   CalendarDays,
   Briefcase,
   SunDim,
+  CloudSun,
   FileText,
 } from 'lucide-react';
 import { CitySearch } from './city-search';
@@ -50,6 +51,7 @@ const toolsMenu = [
   { name: 'Team Planner', href: '/team-timezone-planner', icon: Users, description: 'Schedule across timezones' },
   { name: 'Business Hours', href: '/business-hours', icon: Briefcase, description: 'Check global business hours' },
   { name: 'Daylight Saving', href: '/daylight-saving-time', icon: SunDim, description: 'DST dates worldwide' },
+  { name: 'Weather', href: '/weather', icon: CloudSun, description: 'Current weather and 7-day forecasts' },
 ];
 
 export function Header() {

@@ -280,7 +280,7 @@ export default function ArrivalTimeCalculatorPage() {
             return (
               <Link
                 key={`${route.from}-${route.to}`}
-                href={`/arrival-time/${fromCity.citySlug}-to-${toCity.citySlug}`}
+                href="/arrival-time-calculator"
                 className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
               >
                 <span>

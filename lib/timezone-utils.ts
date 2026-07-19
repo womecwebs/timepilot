@@ -133,6 +133,27 @@ export function zonedDateTimeToUtc(
   return instant;
 }
 
+export function analyzeZonedDateTime(
+  parts: { year: number; month: number; day: number; hour: number; minute?: number },
+  timezone: string
+): { status: 'valid' | 'ambiguous' | 'nonexistent'; instants: Date[] } {
+  const first = zonedDateTimeToUtc(parts, timezone);
+  const requested = [parts.year, parts.month, parts.day, parts.hour, parts.minute || 0].join('-');
+  const wallKey = (date: Date) => {
+    const values = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+    }).formatToParts(date);
+    const value = (type: Intl.DateTimeFormatPartTypes) => Number(values.find(item => item.type === type)?.value);
+    return [value('year'), value('month'), value('day'), value('hour'), value('minute')].join('-');
+  };
+  if (wallKey(first) !== requested) return { status: 'nonexistent', instants: [] };
+  const candidates = [first, new Date(first.getTime() - 3_600_000), new Date(first.getTime() + 3_600_000)]
+    .filter((date, index, all) => wallKey(date) === requested && all.findIndex(item => item.getTime() === date.getTime()) === index)
+    .sort((a, b) => a.getTime() - b.getTime());
+  return { status: candidates.length > 1 ? 'ambiguous' : 'valid', instants: candidates };
+}
+
 // Get day difference when traveling between timezones
 export function getDayDifference(city1: City, city2: City): number {
   const diff = getTimeDifference(city1, city2);
@@ -374,4 +395,23 @@ export function isDSTActive(city: City): boolean {
 export function observesDST(timezone: string, year: number = new Date().getUTCFullYear()): boolean {
   return getTimezoneOffset(timezone, new Date(Date.UTC(year, 0, 15))) !==
     getTimezoneOffset(timezone, new Date(Date.UTC(year, 6, 15)));
+}
+
+export function getNextTimezoneTransition(timezone: string, from: Date = new Date()): { at: Date; fromOffset: number; toOffset: number } | null {
+  let previousDate = from;
+  let previousOffset = getTimezoneOffset(timezone, previousDate);
+  for (let day = 1; day <= 400; day++) {
+    const candidate = new Date(from.getTime() + day * 86_400_000);
+    const candidateOffset = getTimezoneOffset(timezone, candidate);
+    if (candidateOffset !== previousOffset) {
+      let low = previousDate.getTime(); let high = candidate.getTime();
+      while (high - low > 60_000) {
+        const middle = Math.floor((low + high) / 2);
+        if (getTimezoneOffset(timezone, new Date(middle)) === previousOffset) low = middle; else high = middle;
+      }
+      return { at: new Date(high), fromOffset: previousOffset, toOffset: candidateOffset };
+    }
+    previousDate = candidate; previousOffset = candidateOffset;
+  }
+  return null;
 }

@@ -24,6 +24,8 @@ const canonicalRoutes = [
   'business-hours', 'clock', 'contact', 'daylight-saving-time', 'disclaimer',
   'jet-lag-calculator', 'meeting-planner', 'privacy-policy',
   'team-timezone-planner', 'terms', 'time-converter', 'time-difference',
+  'weather', 'methodology', 'editorial-policy', 'corrections',
+  'guides', 'widgets',
 ];
 for (const route of canonicalRoutes) {
   const routeLayout = await read(`app/${route}/layout.tsx`);
@@ -39,4 +41,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected sitemap total: 761 canonical URLs.');
+console.log('SEO source verification passed. Expected sitemap total: 767 canonical URLs.');
