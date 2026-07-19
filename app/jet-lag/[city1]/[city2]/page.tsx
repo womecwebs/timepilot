@@ -5,7 +5,7 @@ import { cities, getCityBySlug, City } from '@/lib/timezone-data';
 import {
   calculateJetLag,
   getTimezoneAbbreviation,
-  getUTCOffsetString,
+  getTimezoneOffsetString,
 } from '@/lib/timezone-utils';
 import {
   generateJetLagMetadata,
@@ -139,7 +139,7 @@ export default async function JetLagPage({ params }: Props) {
                   <div className="text-sm text-muted-foreground mb-2">From</div>
                   <div className="text-xl font-bold">{city1.name}</div>
                   <div className="text-sm text-muted-foreground">
-                    {getTimezoneAbbreviation(city1.timezone)} ({getUTCOffsetString(city1.utcOffset)})
+                    {getTimezoneAbbreviation(city1.timezone)} ({getTimezoneOffsetString(city1.timezone)})
                   </div>
                 </div>
                 <div className="flex items-center justify-center">
@@ -149,7 +149,7 @@ export default async function JetLagPage({ params }: Props) {
                   <div className="text-sm text-muted-foreground mb-2">To</div>
                   <div className="text-xl font-bold">{city2.name}</div>
                   <div className="text-sm text-muted-foreground">
-                    {getTimezoneAbbreviation(city2.timezone)} ({getUTCOffsetString(city2.utcOffset)})
+                    {getTimezoneAbbreviation(city2.timezone)} ({getTimezoneOffsetString(city2.timezone)})
                   </div>
                 </div>
               </div>

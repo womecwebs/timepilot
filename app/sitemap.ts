@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { cities, countries } from '@/lib/timezone-data';
+import { cities } from '@/lib/timezone-data';
 
 const BASE_URL = 'https://timepilots.netlify.app';
 
@@ -9,9 +9,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Homepage
   sitemapEntries.push({
     url: BASE_URL,
-    lastModified: new Date(),
-    changeFrequency: 'daily',
-    priority: 1,
   });
 
   // Main tools
@@ -30,9 +27,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   tools.forEach((path) => {
     sitemapEntries.push({
       url: `${BASE_URL}${path}`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.9,
     });
   });
 
@@ -50,9 +44,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   staticPages.forEach((path) => {
     sitemapEntries.push({
       url: `${BASE_URL}${path}`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.7,
+    });
+  });
+
+  const blogPosts = [
+    ['how-to-beat-jet-lag-guide', '2024-01-15'],
+    ['best-tools-for-remote-teams', '2024-01-10'],
+    ['understanding-daylight-saving-time', '2024-01-05'],
+    ['scheduling-meetings-across-zones', '2024-01-01'],
+    ['digital-nomad-time-zone-tips', '2023-12-28'],
+    ['world-time-zones-explained', '2023-12-20'],
+  ] as const;
+
+  blogPosts.forEach(([slug, modified]) => {
+    sitemapEntries.push({
+      url: `${BASE_URL}/blog/${slug}`,
+      lastModified: new Date(`${modified}T00:00:00Z`),
     });
   });
 
@@ -60,9 +67,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   cities.forEach((city) => {
     sitemapEntries.push({
       url: `${BASE_URL}/clock/${city.citySlug}`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.8,
     });
   });
 
@@ -73,9 +77,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (city1.id !== city2.id) {
         sitemapEntries.push({
           url: `${BASE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
-          lastModified: new Date(),
-          changeFrequency: 'weekly',
-          priority: 0.7,
         });
       }
     });
@@ -87,9 +88,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (city1.id !== city2.id) {
         sitemapEntries.push({
           url: `${BASE_URL}/jet-lag/${city1.citySlug}/${city2.citySlug}`,
-          lastModified: new Date(),
-          changeFrequency: 'weekly',
-          priority: 0.6,
         });
       }
     });
@@ -101,9 +99,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (city1.id !== city2.id) {
         sitemapEntries.push({
           url: `${BASE_URL}/meeting-planner/${city1.citySlug}/${city2.citySlug}`,
-          lastModified: new Date(),
-          changeFrequency: 'weekly',
-          priority: 0.6,
         });
       }
     });

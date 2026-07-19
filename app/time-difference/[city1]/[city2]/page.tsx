@@ -9,6 +9,7 @@ import {
 import {
   getTimeDifference,
   getUTCOffsetString,
+  getTimezoneOffset,
   calculateWorkingHoursOverlap,
   getTimezoneAbbreviation,
   findBestMeetingTimes,
@@ -162,7 +163,7 @@ export default async function TimeDifferencePage({ params }: Props) {
                 <div>
                   <div className="text-sm text-muted-foreground mb-2">{city1.name}</div>
                   <div className="text-2xl font-bold">{getTimezoneAbbreviation(city1.timezone)}</div>
-                  <div className="text-muted-foreground">{getUTCOffsetString(city1.utcOffset)}</div>
+                  <div className="text-muted-foreground">{getUTCOffsetString(getTimezoneOffset(city1.timezone))}</div>
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="text-5xl font-bold text-primary mb-2">
@@ -176,7 +177,7 @@ export default async function TimeDifferencePage({ params }: Props) {
                 <div>
                   <div className="text-sm text-muted-foreground mb-2">{city2.name}</div>
                   <div className="text-2xl font-bold">{getTimezoneAbbreviation(city2.timezone)}</div>
-                  <div className="text-muted-foreground">{getUTCOffsetString(city2.utcOffset)}</div>
+                  <div className="text-muted-foreground">{getUTCOffsetString(getTimezoneOffset(city2.timezone))}</div>
                 </div>
               </div>
             </CardContent>

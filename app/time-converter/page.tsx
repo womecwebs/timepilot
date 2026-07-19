@@ -7,7 +7,9 @@ import {
   formatShortTime,
   formatShortDate,
   getTimezoneAbbreviation,
-  getUTCOffsetString,
+  getTimezoneOffset,
+  getTimezoneOffsetString,
+  zonedDateTimeToUtc,
 } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,22 +53,30 @@ export default function TimeConverterPage() {
       : parseInt(hours);
 
     const now = new Date();
-    const sourceDate = new Date(now);
-    sourceDate.setHours(hour24, parseInt(minutes), 0, 0);
-
-    // Get time in UTC
-    const utcDate = new Date(
-      sourceDate.toLocaleString('en-US', { timeZone: 'UTC' })
+    const sourceDateParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: sourceCity.timezone,
+      year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(now);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(sourceDateParts.find(item => item.type === type)?.value);
+    const sourceTime = zonedDateTimeToUtc({
+      year: part('year'), month: part('month'), day: part('day'),
+      hour: hour24, minute: parseInt(minutes),
+    }, sourceCity.timezone);
+    const targetTime = sourceTime;
+    const timeDiff = getTimezoneOffset(targetCity.timezone, sourceTime)
+      - getTimezoneOffset(sourceCity.timezone, sourceTime);
+    const calendarKey = (timezone: string) => {
+      const values = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+      }).formatToParts(sourceTime);
+      const value = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(values.find(item => item.type === type)?.value);
+      return Date.UTC(value('year'), value('month') - 1, value('day'));
+    };
+    const dayChange = Math.round(
+      (calendarKey(targetCity.timezone) - calendarKey(sourceCity.timezone)) / 86_400_000
     );
-    const sourceOffsetMs = sourceCity.utcOffset * 60 * 60 * 1000;
-    const targetOffsetMs = targetCity.utcOffset * 60 * 60 * 1000;
-
-    // Create date in source timezone, then convert to target
-    const sourceTime = new Date(utcDate.getTime() + sourceOffsetMs);
-    const targetTime = new Date(utcDate.getTime() + targetOffsetMs);
-
-    const timeDiff = targetCity.utcOffset - sourceCity.utcOffset;
-    const dayChange = Math.round((targetTime.getTime() - sourceTime.getTime()) / (24 * 60 * 60 * 1000));
 
     setConvertedTime({
       sourceTime,
@@ -117,7 +127,7 @@ export default function TimeConverterPage() {
               <div className="text-sm text-muted-foreground">
                 {sourceCity.name}, {sourceCity.country} - {getTimezoneAbbreviation(sourceCity.timezone)}
                 {' '}
-                ({getUTCOffsetString(sourceCity.utcOffset)})
+                ({getTimezoneOffsetString(sourceCity.timezone)})
               </div>
             )}
           </div>
@@ -147,7 +157,7 @@ export default function TimeConverterPage() {
               <div className="text-sm text-muted-foreground">
                 {targetCity.name}, {targetCity.country} - {getTimezoneAbbreviation(targetCity.timezone)}
                 {' '}
-                ({getUTCOffsetString(targetCity.utcOffset)})
+                ({getTimezoneOffsetString(targetCity.timezone)})
               </div>
             )}
           </div>

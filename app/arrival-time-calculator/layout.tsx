@@ -1,0 +1,10 @@
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Arrival Time Calculator',
+  alternates: { canonical: '/arrival-time-calculator' },
+};
+
+export default function RouteLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}

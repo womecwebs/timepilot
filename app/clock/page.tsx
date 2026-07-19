@@ -11,6 +11,7 @@ import {
   Plane,
   ArrowRight,
 } from 'lucide-react';
+import { getTimezoneOffsetString } from '@/lib/timezone-utils';
 
 export const metadata: Metadata = {
   title: 'World Clock - Current Time in Cities Worldwide',
@@ -83,7 +84,7 @@ function CityCard({ city }: { city: City }) {
           </p>
         </div>
         <div className="text-right flex-shrink-0">
-          <div className="text-sm font-medium">UTC{city.utcOffset >= 0 ? '+' : ''}{city.utcOffset}</div>
+          <div className="text-sm font-medium">{getTimezoneOffsetString(city.timezone)}</div>
           {city.dstOffset && (
             <div className="text-xs text-green-500">DST</div>
           )}
@@ -151,7 +152,7 @@ export default function WorldClockPage() {
                       <div className="flex-1 min-w-0">
                         <div className="font-medium truncate">{city.name}</div>
                         <div className="text-xs text-muted-foreground">
-                          UTC{city.utcOffset >= 0 ? '+' : ''}{city.utcOffset}
+                          {getTimezoneOffsetString(city.timezone)}
                         </div>
                       </div>
                     </Link>

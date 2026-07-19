@@ -8,7 +8,7 @@ import {
   calculateArrivalTime,
   formatDuration,
   getTimezoneAbbreviation,
-  getUTCOffsetString,
+  getTimezoneOffsetString,
   formatShortTime,
 } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
@@ -94,7 +94,7 @@ export default function ArrivalTimeCalculatorPage() {
             {departureCity && (
               <div className="text-sm text-muted-foreground">
                 {departureCity.name}, {departureCity.country} -{' '}
-                {getTimezoneAbbreviation(departureCity.timezone)} ({getUTCOffsetString(departureCity.utcOffset)})
+                {getTimezoneAbbreviation(departureCity.timezone)} ({getTimezoneOffsetString(departureCity.timezone)})
               </div>
             )}
           </div>
@@ -123,7 +123,7 @@ export default function ArrivalTimeCalculatorPage() {
             {arrivalCity && (
               <div className="text-sm text-muted-foreground">
                 {arrivalCity.name}, {arrivalCity.country} -{' '}
-                {getTimezoneAbbreviation(arrivalCity.timezone)} ({getUTCOffsetString(arrivalCity.utcOffset)})
+                {getTimezoneAbbreviation(arrivalCity.timezone)} ({getTimezoneOffsetString(arrivalCity.timezone)})
               </div>
             )}
           </div>

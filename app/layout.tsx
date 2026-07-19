@@ -1,6 +1,5 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import { ThemeProvider } from '@/components/providers';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
@@ -11,8 +10,6 @@ import {
   generateWebSiteSchema,
   generateWebApplicationSchema,
 } from '@/lib/seo-config';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://timepilots.netlify.app'),
@@ -64,26 +61,12 @@ export const metadata: Metadata = {
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description:
       'Know the time anywhere in the world. World clocks, time zone converters, meeting planners, and jet lag tools.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'TimePilot - Global Time Zone Platform',
-      },
-    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description:
       'Know the time anywhere in the world. World clocks, time zone converters, meeting planners, and jet lag tools.',
-    images: ['/og-image.png'],
-    creator: '@timepilot',
-  },
-  manifest: '/manifest.json',
-  alternates: {
-    canonical: 'https://timepilots.netlify.app',
   },
   verification: {
     google: 'iMba3iNH_5vmxhCCOtq8EyrRUqMsPwOKYGRYRoJNIYU',
@@ -133,11 +116,9 @@ export default function RootLayout({
             __html: JSON.stringify(webAppSchema),
           }}
         />
-        <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

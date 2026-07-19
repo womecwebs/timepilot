@@ -6,6 +6,7 @@ import {
   getTimezoneAbbreviation,
   findBestMeetingTimes,
   calculateWorkingHoursOverlap,
+  getTimezoneOffset,
 } from '@/lib/timezone-utils';
 import { generateBreadcrumbSchema } from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +24,8 @@ interface Props {
 
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
-  const majorCities = cities.slice(0, 20);
+  // Keep pre-rendering aligned with the curated URLs exposed in sitemap.ts.
+  const majorCities = cities.slice(0, 10);
 
   majorCities.forEach((c1) => {
     majorCities.forEach((c2) => {
@@ -46,6 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `Meeting Planner: ${city1.name} and ${city2.name}`,
     description: `Find the best meeting times between ${city1.name} and ${city2.name}. Calculate overlapping business hours and schedule meetings across time zones.`,
+    alternates: {
+      canonical: `/meeting-planner/${city1.citySlug}/${city2.citySlug}`,
+    },
   };
 }
 
@@ -151,8 +156,9 @@ export default async function MeetingPlannerResult({ params }: Props) {
                     {meetingTimes.slice(0, 9).map((time, i) => {
                       // Calculate local times for each city
                       const utcHour = parseInt(time.time.split(':')[0]);
-                      const city1Local = (utcHour + city1.utcOffset + 24) % 24;
-                      const city2Local = (utcHour + city2.utcOffset + 24) % 24;
+                      const now = new Date();
+                      const city1Local = (utcHour + getTimezoneOffset(city1.timezone, now) + 24) % 24;
+                      const city2Local = (utcHour + getTimezoneOffset(city2.timezone, now) + 24) % 24;
 
                       return (
                         <div

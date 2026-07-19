@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CitySearch } from '@/components/city-search';
 import { City, cities } from '@/lib/timezone-data';
-import { calculateJetLag, getTimezoneAbbreviation, getUTCOffsetString } from '@/lib/timezone-utils';
+import { calculateJetLag, getTimezoneAbbreviation, getTimezoneOffsetString, getTimeDifference } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -90,7 +90,7 @@ export default function JetLagCalculatorPage() {
             {departureCity && (
               <div className="text-sm text-muted-foreground">
                 {departureCity.name}, {departureCity.country} -{' '}
-                {getTimezoneAbbreviation(departureCity.timezone)} ({getUTCOffsetString(departureCity.utcOffset)})
+                {getTimezoneAbbreviation(departureCity.timezone)} ({getTimezoneOffsetString(departureCity.timezone)})
               </div>
             )}
           </div>
@@ -114,7 +114,7 @@ export default function JetLagCalculatorPage() {
             {arrivalCity && (
               <div className="text-sm text-muted-foreground">
                 {arrivalCity.name}, {arrivalCity.country} -{' '}
-                {getTimezoneAbbreviation(arrivalCity.timezone)} ({getUTCOffsetString(arrivalCity.utcOffset)})
+                {getTimezoneAbbreviation(arrivalCity.timezone)} ({getTimezoneOffsetString(arrivalCity.timezone)})
               </div>
             )}
           </div>
@@ -177,7 +177,7 @@ export default function JetLagCalculatorPage() {
                 </h3>
                 <p className="text-muted-foreground">
                   Crossing {result.timezoneCrossed} time zones{' '}
-                  {arrivalCity.utcOffset > departureCity.utcOffset ? 'eastward' : 'westward'}
+                  {getTimeDifference(departureCity, arrivalCity) > 0 ? 'eastward' : 'westward'}
                 </p>
               </div>
 

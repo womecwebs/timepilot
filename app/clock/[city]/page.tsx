@@ -11,6 +11,8 @@ import {
   formatShortDate,
   getTimezoneAbbreviation,
   getUTCOffsetString,
+  getTimezoneOffset,
+  observesDST,
   getSunriseSunset,
   isDSTActive,
   getTimeDifference,
@@ -75,10 +77,11 @@ export default async function CityTimePage({ params }: Props) {
 
   const relatedCities = getRelatedCities(city, 4);
   const timezoneAbbr = getTimezoneAbbreviation(city.timezone);
-  const utcOffsetStr = getUTCOffsetString(city.utcOffset);
+  const utcOffsetStr = getUTCOffsetString(getTimezoneOffset(city.timezone));
   const now = new Date();
   const { sunrise, sunset } = getSunriseSunset(city.latitude, city.longitude, now);
   const isDST = isDSTActive(city);
+  const cityObservesDST = observesDST(city.timezone);
 
   const faqs = [
     {
@@ -87,11 +90,13 @@ export default async function CityTimePage({ params }: Props) {
     },
     {
       question: `What timezone is ${city.name} in?`,
-      answer: `${city.name} is in the ${timezoneAbbr} timezone (${city.timezone}). The UTC offset is ${utcOffsetStr}${city.dstOffset ? `, changing to UTC${city.dstOffset >= 0 ? '+' : ''}${city.dstOffset} during daylight saving time.` : '.'}`,
+      answer: `${city.name} is in the ${timezoneAbbr} timezone (${city.timezone}). Its current UTC offset is ${utcOffsetStr}${cityObservesDST ? ', and the offset changes seasonally for daylight saving time.' : '.'}`,
     },
     {
       question: `Is ${city.name} currently observing daylight saving time?`,
-      answer: `${isDST ? `Yes, ${city.name} is currently observing daylight saving time. Clocks were moved forward by 1 hour.` : `No, ${city.name} is currently on standard time${city.dstOffset ? '. DST will begin according to the ' + city.dstStart : '.'}`}`,
+      answer: isDST
+        ? `Yes, ${city.name} is currently observing daylight saving time.`
+        : `No, ${city.name} is not currently observing daylight saving time${cityObservesDST ? ', although its offset changes seasonally.' : '.'}`,
     },
     {
       question: `What are the business hours in ${city.name}?`,
@@ -201,7 +206,7 @@ export default async function CityTimePage({ params }: Props) {
                 <StatCard label="UTC Offset" value={utcOffsetStr} />
                 <StatCard
                   label="Daylight Saving"
-                  value={city.dstOffset ? `Yes (UTC${city.dstOffset >= 0 ? '+' : ''}${city.dstOffset})` : 'No'}
+                  value={cityObservesDST ? (isDST ? 'Active now' : 'Observed seasonally') : 'Not observed'}
                 />
                 {city.dstStart && (
                   <StatCard label="DST Start" value={city.dstStart} />
@@ -331,8 +336,7 @@ export default async function CityTimePage({ params }: Props) {
                     <div className="flex-1">
                       <div className="font-medium">{relatedCity.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        UTC{relatedCity.utcOffset >= 0 ? '+' : ''}
-                        {relatedCity.utcOffset}
+                        {getUTCOffsetString(getTimezoneOffset(relatedCity.timezone))}
                       </div>
                     </div>
                   </Link>

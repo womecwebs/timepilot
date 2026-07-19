@@ -7,6 +7,7 @@ import { City, cities } from '@/lib/timezone-data';
 import {
   getTimeDifference,
   getUTCOffsetString,
+  getTimezoneOffset,
   calculateWorkingHoursOverlap,
   getTimezoneAbbreviation,
 } from '@/lib/timezone-utils';
@@ -40,7 +41,7 @@ export default function TimeDifferencePage() {
   };
 
   const quickComparison = city1 && city2 ? (
-    `${city1.name} (${getUTCOffsetString(city1.utcOffset)}) and ${city2.name} (${getUTCOffsetString(city2.utcOffset)})`
+    `${city1.name} (${getUTCOffsetString(getTimezoneOffset(city1.timezone))}) and ${city2.name} (${getUTCOffsetString(getTimezoneOffset(city2.timezone))})`
   ) : null;
 
   return (
@@ -128,8 +129,8 @@ export default function TimeDifferencePage() {
                   {result.diff >= 0 ? 'ahead of' : 'behind'} {city1.name}
                 </p>
                 <div className="mt-4 text-sm text-muted-foreground">
-                  {city1.name}: {getUTCOffsetString(city1.utcOffset)} |{' '}
-                  {city2.name}: {getUTCOffsetString(city2.utcOffset)}
+                  {city1.name}: {getUTCOffsetString(getTimezoneOffset(city1.timezone))} |{' '}
+                  {city2.name}: {getUTCOffsetString(getTimezoneOffset(city2.timezone))}
                 </div>
               </div>
             </CardContent>

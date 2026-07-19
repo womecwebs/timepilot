@@ -1,9 +1,14 @@
 import { Metadata } from 'next';
 import { City } from './timezone-data';
+import { getTimeDifference } from './timezone-utils';
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://timepilots.netlify.app';
 export const SITE_NAME = 'TimePilot';
 export const SITE_TAGLINE = 'The Smart Global Time & Travel Planning Platform';
+
+export function canonicalUrl(path: string = '/'): string {
+  return new URL(path, `${SITE_URL}/`).toString();
+}
 
 export const defaultMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -49,21 +54,11 @@ export const defaultMetadata: Metadata = {
     siteName: SITE_NAME,
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description: 'Know the time anywhere in the world. World clocks, time zone converters, meeting planners, and jet lag tools.',
-    images: [
-      {
-        url: `${SITE_URL}/og-image.png`,
-        width: 1200,
-        height: 630,
-        alt: 'TimePilot - Global Time Zone Platform',
-      },
-    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description: 'Know the time anywhere in the world. World clocks, time zone converters, meeting planners, and jet lag tools.',
-    images: [`${SITE_URL}/og-image.png`],
-    creator: '@timepilot',
   },
   alternates: {
     canonical: SITE_URL,
@@ -95,20 +90,11 @@ export function generateCityMetadata(city: City): Metadata {
       description,
       type: 'website',
       url: `${SITE_URL}/clock/${city.citySlug}`,
-      images: [
-        {
-          url: `${SITE_URL}/og/clock/${city.citySlug}.png`,
-          width: 1200,
-          height: 630,
-          alt: `Current Time in ${city.name}`,
-        },
-      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [`${SITE_URL}/og/clock/${city.citySlug}.png`],
     },
     alternates: {
       canonical: `${SITE_URL}/clock/${city.citySlug}`,
@@ -118,7 +104,8 @@ export function generateCityMetadata(city: City): Metadata {
 
 export function generateTimeDifferenceMetadata(city1: City, city2: City): Metadata {
   const title = `Time Difference between ${city1.name} and ${city2.name} - TimePilot`;
-  const description = `The time difference between ${city1.name} and ${city2.name} is ${Math.abs(city2.utcOffset - city1.utcOffset)} hours. ${city2.name} is ${city2.utcOffset > city1.utcOffset ? 'ahead of' : 'behind'} ${city1.name}. Compare time zones and plan meetings.`;
+  const difference = getTimeDifference(city1, city2);
+  const description = `${city2.name} is currently ${Math.abs(difference)} hours ${difference >= 0 ? 'ahead of' : 'behind'} ${city1.name}. Compare date-aware time zones, working hours, and meeting times.`;
 
   return {
     title,
@@ -134,20 +121,11 @@ export function generateTimeDifferenceMetadata(city1: City, city2: City): Metada
       description,
       type: 'website',
       url: `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
-      images: [
-        {
-          url: `${SITE_URL}/og/time-difference/${city1.citySlug}-${city2.citySlug}.png`,
-          width: 1200,
-          height: 630,
-          alt: `Time Difference ${city1.name} and ${city2.name}`,
-        },
-      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [`${SITE_URL}/og/time-difference/${city1.citySlug}-${city2.citySlug}.png`],
     },
     alternates: {
       canonical: `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
@@ -193,11 +171,8 @@ export function generateOrganizationSchema() {
     '@type': 'Organization',
     name: SITE_NAME,
     url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
+    logo: `${SITE_URL}/icon.svg`,
     description: SITE_TAGLINE,
-    sameAs: [
-      'https://twitter.com/timepilot',
-    ],
   };
 }
 
@@ -208,14 +183,6 @@ export function generateWebSiteSchema() {
     name: SITE_NAME,
     url: SITE_URL,
     description: SITE_TAGLINE,
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
-      },
-      'query-input': 'required name=search_term_string',
-    },
   };
 }
 
@@ -331,7 +298,7 @@ export function generateArticleSchema(
       name: SITE_NAME,
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE_URL}/logo.png`,
+        url: `${SITE_URL}/icon.svg`,
       },
     },
     mainEntityOfPage: {

@@ -66,6 +66,25 @@ export function getTimezoneAbbreviation(timezone: string): string {
   }
 }
 
+/** Return the IANA timezone's UTC offset, in fractional hours, at an instant. */
+export function getTimezoneOffset(timezone: string, date: Date = new Date()): number {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    timeZoneName: 'longOffset',
+  });
+  const value = formatter.formatToParts(date).find(part => part.type === 'timeZoneName')?.value;
+  if (!value || value === 'GMT') return 0;
+
+  const match = value.match(/GMT([+-])(\d{2}):?(\d{2})?/);
+  if (!match) throw new RangeError(`Unable to determine UTC offset for ${timezone}`);
+  const minutes = Number(match[2]) * 60 + Number(match[3] || 0);
+  return (match[1] === '-' ? -minutes : minutes) / 60;
+}
+
+export function getTimezoneOffsetString(timezone: string, date: Date = new Date()): string {
+  return getUTCOffsetString(getTimezoneOffset(timezone, date));
+}
+
 // Get UTC offset string
 export function getUTCOffsetString(offset: number): string {
   const sign = offset >= 0 ? '+' : '-';
@@ -77,8 +96,8 @@ export function getUTCOffsetString(offset: number): string {
 }
 
 // Calculate time difference between two cities
-export function getTimeDifference(city1: City, city2: City): number {
-  return (city2.utcOffset - city1.utcOffset);
+export function getTimeDifference(city1: City, city2: City, date: Date = new Date()): number {
+  return getTimezoneOffset(city2.timezone, date) - getTimezoneOffset(city1.timezone, date);
 }
 
 // Convert time from one timezone to another
@@ -87,15 +106,36 @@ export function convertTime(
   sourceTimezone: string,
   targetTimezone: string
 ): Date {
-  const sourceTimeInUTC = new Date(sourceTime.toLocaleString('en-US', { timeZone: 'UTC' }));
-  const sourceOffset = new Date().getTimezoneOffset();
-  const targetTime = new Date(sourceTime.toLocaleString('en-US', { timeZone: targetTimezone }));
-  return targetTime;
+  // A Date represents one instant; formatting it in targetTimezone performs the conversion.
+  // sourceTimezone is retained for API compatibility and validation.
+  getTimezoneOffset(sourceTimezone, sourceTime);
+  getTimezoneOffset(targetTimezone, sourceTime);
+  return new Date(sourceTime);
+}
+
+/** Convert wall-clock components in an IANA zone into the corresponding UTC instant. */
+export function zonedDateTimeToUtc(
+  parts: { year: number; month: number; day: number; hour: number; minute?: number },
+  timezone: string
+): Date {
+  const wallClockAsUtc = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute || 0
+  );
+  let instant = new Date(wallClockAsUtc);
+  // Two passes handle offsets on the other side of a DST transition.
+  for (let pass = 0; pass < 2; pass++) {
+    instant = new Date(wallClockAsUtc - getTimezoneOffset(timezone, instant) * 3_600_000);
+  }
+  return instant;
 }
 
 // Get day difference when traveling between timezones
 export function getDayDifference(city1: City, city2: City): number {
-  const diff = city2.utcOffset - city1.utcOffset;
+  const diff = getTimeDifference(city1, city2);
   if (diff >= 12) return 1;
   if (diff <= -12) return -1;
   return 0;
@@ -104,7 +144,8 @@ export function getDayDifference(city1: City, city2: City): number {
 // Calculate working hours overlap between two cities
 export function calculateWorkingHoursOverlap(
   city1: City,
-  city2: City
+  city2: City,
+  date: Date = new Date()
 ): { start: string; end: string; hours: number }[] {
   const overlaps: { start: string; end: string; hours: number }[] = [];
 
@@ -114,7 +155,7 @@ export function calculateWorkingHoursOverlap(
   const city2StartHour = parseInt(city2.businessHoursStart.split(':')[0]);
   const city2EndHour = parseInt(city2.businessHoursEnd.split(':')[0]);
 
-  const timeDiff = city2.utcOffset - city1.utcOffset;
+  const timeDiff = getTimeDifference(city1, city2, date);
 
   // City1's business hours in City2's timezone
   const city1StartInCity2 = city1StartHour + timeDiff;
@@ -155,7 +196,7 @@ export function calculateJetLag(
   recoveryDays: number;
   recommendations: string[];
 } {
-  const timezoneDiff = Math.abs(arrivalCity.utcOffset - departureCity.utcOffset);
+  const timezoneDiff = Math.abs(getTimeDifference(departureCity, arrivalCity));
 
   let severity: 'none' | 'mild' | 'moderate' | 'severe';
   let recoveryDays: number;
@@ -215,19 +256,29 @@ export function calculateArrivalTime(
   timeDifference: string;
   dayChange: number;
 } {
-  // Calculate flight duration in milliseconds
   const flightDurationMs = flightDurationHours * 60 * 60 * 1000;
+  const departureUtc = zonedDateTimeToUtc({
+    year: departureTime.getFullYear(),
+    month: departureTime.getMonth() + 1,
+    day: departureTime.getDate(),
+    hour: departureTime.getHours(),
+    minute: departureTime.getMinutes(),
+  }, departureCity.timezone);
+  const arrivalTime = new Date(departureUtc.getTime() + flightDurationMs);
 
-  // Calculate arrival time in UTC
-  const departureUtc = new Date(departureTime.toLocaleString('en-US', { timeZone: departureCity.timezone }));
-  const arrivalUtc = new Date(departureUtc.getTime() + flightDurationMs);
+  const calendarKey = (date: Date, timezone: string) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone, year: 'numeric', month: 'numeric', day: 'numeric',
+    }).formatToParts(date);
+    const value = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(parts.find(part => part.type === type)?.value);
+    return Date.UTC(value('year'), value('month') - 1, value('day'));
+  };
+  const dayChange = Math.round(
+    (calendarKey(arrivalTime, arrivalCity.timezone) - calendarKey(departureUtc, departureCity.timezone)) / 86_400_000
+  );
 
-  // Convert to arrival city timezone
-  const arrivalTime = new Date(arrivalUtc.toLocaleString('en-US', { timeZone: arrivalCity.timezone }));
-
-  const dayChange = Math.floor((arrivalUtc.getTime() - departureUtc.getTime()) / (24 * 60 * 60 * 1000));
-
-  const timeDiff = getUTCOffsetString(arrivalCity.utcOffset - departureCity.utcOffset);
+  const timeDiff = getUTCOffsetString(getTimeDifference(departureCity, arrivalCity, departureTime));
 
   return {
     arrivalTime,
@@ -277,7 +328,8 @@ export function formatDuration(hours: number): string {
 // Get best meeting times for multiple cities
 export function findBestMeetingTimes(
   cities: City[],
-  meetingDuration: number = 1
+  meetingDuration: number = 1,
+  date: Date = new Date()
 ): { time: string; cities: string[]; overlapHours: number }[] {
   const suggestions: { time: string; cities: string[]; overlapHours: number }[] = [];
 
@@ -287,7 +339,7 @@ export function findBestMeetingTimes(
     let minOverlap = Infinity;
 
     cities.forEach(city => {
-      const localHour = (hour + city.utcOffset + 24) % 24;
+      const localHour = (hour + getTimezoneOffset(city.timezone, date) + 24) % 24;
       const startHour = parseInt(city.businessHoursStart.split(':')[0]);
       const endHour = parseInt(city.businessHoursEnd.split(':')[0]);
 
@@ -312,10 +364,14 @@ export function findBestMeetingTimes(
 
 // Check if DST is currently active
 export function isDSTActive(city: City): boolean {
-  if (!city.dstOffset) return false;
-
   const now = new Date();
-  const currentOffset = now.getTimezoneOffset();
-  // This is simplified - production should use proper DST calculation
-  return city.dstOffset !== city.utcOffset;
+  const januaryOffset = getTimezoneOffset(city.timezone, new Date(Date.UTC(now.getUTCFullYear(), 0, 15)));
+  const julyOffset = getTimezoneOffset(city.timezone, new Date(Date.UTC(now.getUTCFullYear(), 6, 15)));
+  const standardOffset = Math.min(januaryOffset, julyOffset);
+  return getTimezoneOffset(city.timezone, now) > standardOffset;
+}
+
+export function observesDST(timezone: string, year: number = new Date().getUTCFullYear()): boolean {
+  return getTimezoneOffset(timezone, new Date(Date.UTC(year, 0, 15))) !==
+    getTimezoneOffset(timezone, new Date(Date.UTC(year, 6, 15)));
 }
