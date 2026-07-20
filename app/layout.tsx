@@ -1,5 +1,6 @@
 import './globals.css';
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { ThemeProvider } from '@/components/providers';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
@@ -86,8 +87,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Google Analytics */}
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-L7KLXZ0RQK"></script>
-        <script
+        <Script async src="https://www.googletagmanager.com/gtag/js?id=G-L7KLXZ0RQK" strategy="afterInteractive" />
+        <Script id="google-analytics" strategy="afterInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               window.dataLayer = window.dataLayer || [];

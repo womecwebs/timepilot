@@ -11,6 +11,10 @@ import {
   getTimezoneOffsetString,
   zonedDateTimeToUtc,
   analyzeZonedDateTime,
+  getNextTimezoneTransition,
+  getSunriseSunset,
+  calculateWorkingHoursOverlap,
+  findBestMeetingTimes,
 } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,6 +35,9 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
+import { WeatherCard } from '@/components/weather-card';
+import { PublicHolidays } from '@/components/public-holidays';
+import { getCountryInfo } from '@/lib/country-info';
 
 export default function TimeConverterPage() {
   const [sourceCity, setSourceCity] = useState<City | null>(null);
@@ -251,7 +258,7 @@ export default function TimeConverterPage() {
 
       {/* Result */}
       {convertedTime && sourceCity && targetCity && (
-        <div className="max-w-3xl mx-auto mb-12">
+        <div className="max-w-5xl mx-auto mb-12">
           <Card className="border-primary/50">
             <CardHeader>
               <CardTitle>Conversion Result</CardTitle>
@@ -312,6 +319,8 @@ export default function TimeConverterPage() {
               </div>
             </CardContent>
           </Card>
+          <Card className="mt-6"><CardHeader><CardTitle>Business-hour overlap and best meeting times</CardTitle></CardHeader><CardContent>{(()=>{const overlap=calculateWorkingHoursOverlap(sourceCity,targetCity,convertedTime.sourceTime);const times=findBestMeetingTimes([sourceCity,targetCity],1,convertedTime.sourceTime).slice(0,6);return <><p className="text-sm text-muted-foreground">{overlap.length?`${overlap[0].hours} overlapping hours: ${overlap[0].start}–${overlap[0].end} (${sourceCity.name} time).`:'No standard business-hour overlap for this date.'}</p><div className="flex flex-wrap gap-2 mt-4">{times.map(item=><span key={item.time} className="rounded-full bg-muted px-3 py-1 text-sm">{item.time}</span>)}</div><Button asChild variant="outline" className="mt-4"><Link href={`/meeting-planner/${sourceCity.citySlug}/${targetCity.citySlug}`}>Open full meeting planner</Link></Button></>})()}</CardContent></Card>
+          <div className="grid lg:grid-cols-2 gap-5 mt-6">{[sourceCity,targetCity].map(city=>{const info=getCountryInfo(city.country);const sun=getSunriseSunset(city.latitude,city.longitude,new Date(),city.timezone);const transition=getNextTimezoneTransition(city.timezone);return <div key={city.id} className="space-y-5"><WeatherCard city={city.name} citySlug={city.citySlug} latitude={city.latitude} longitude={city.longitude} timezone={city.timezone}/><Card><CardHeader><CardTitle>{city.name} scheduling context</CardTitle></CardHeader><CardContent><dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">Current time</dt><dd>{formatShortTime(new Date(),city.timezone,false)}</dd></div><div><dt className="text-muted-foreground">IANA timezone</dt><dd>{city.timezone}</dd></div><div><dt className="text-muted-foreground">Current offset</dt><dd>{getTimezoneOffsetString(city.timezone)}</dd></div><div><dt className="text-muted-foreground">Next clock change</dt><dd>{transition?formatShortDate(transition.at,city.timezone):'No seasonal change found'}</dd></div><div><dt className="text-muted-foreground">Working hours</dt><dd>{city.businessHoursStart}–{city.businessHoursEnd}</dd></div><div><dt className="text-muted-foreground">Weekend</dt><dd>{info.weekend}</dd></div><div><dt className="text-muted-foreground">Sunrise / sunset</dt><dd>{sun.sunrise} / {sun.sunset}</dd></div><div><dt className="text-muted-foreground">Country</dt><dd>{city.country}</dd></div><div><dt className="text-muted-foreground">Currency</dt><dd>{city.currency}</dd></div><div><dt className="text-muted-foreground">Airports</dt><dd>{city.airports.join(', ')}</dd></div><div><dt className="text-muted-foreground">Calling code</dt><dd>{city.callingCode}</dd></div></dl><p className="text-sm text-muted-foreground mt-4">{info.travelTip}</p></CardContent></Card><PublicHolidays country={city.country} countryCode={info.code}/></div>})}</div>
         </div>
       )}
 
@@ -401,6 +410,10 @@ export default function TimeConverterPage() {
         <p>When clocks move forward, a range of local times may not exist. When clocks move back, one local time can occur twice. The converter detects these cases and explains the assumption instead of silently applying a permanent offset.</p>
         <h2>Privacy</h2>
         <p>Conversions run in your browser. Shareable URLs contain only the selected city slugs and date; no account or personal itinerary is required.</p>
+        <h2>Common timezone mistakes</h2>
+        <ul><li>Using an abbreviation such as IST or CST without a city.</li><li>Applying today’s UTC offset to a future date.</li><li>Forgetting that a destination may already be on the next or previous calendar day.</li><li>Assuming all countries use a Monday–Friday workweek or change clocks together.</li></ul>
+        <h2>Continue planning</h2>
+        <p><Link href="/meeting-planner">Find a meeting time</Link>, compare <Link href="/business-hours">global business hours</Link>, or read <Link href="/guides/utc-vs-gmt">UTC vs GMT</Link>.</p>
       </section>
     </div>
   );

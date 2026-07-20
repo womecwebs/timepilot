@@ -79,6 +79,7 @@ export function CitySearch({
           className="w-full h-12 pl-10 pr-4 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
           aria-label="Search for a city"
           aria-expanded={isOpen}
+          aria-controls="city-search-results"
           aria-haspopup="listbox"
           role="combobox"
         />
@@ -98,6 +99,7 @@ export function CitySearch({
 
       {isOpen && results.length > 0 && (
         <ul
+          id="city-search-results"
           className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-80 overflow-auto"
           role="listbox"
         >

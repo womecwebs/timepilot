@@ -18,9 +18,12 @@ import {
   generateTimeDifferenceMetadata,
   generateBreadcrumbSchema,
   generateFAQSchema,
+  generateArticleSchema,
+  SITE_URL,
 } from '@/lib/seo-config';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
 import { PairDatePlanner } from '@/components/pair-date-planner';
+import { PairTravelContext } from '@/components/pair-travel-context';
 import {
   Card,
   CardContent,
@@ -111,6 +114,7 @@ export default async function TimeDifferencePage({ params }: Props) {
   ]);
 
   const faqSchema = generateFAQSchema(faqs);
+  const articleSchema = generateArticleSchema(`${city1.name} and ${city2.name} time difference and scheduling guide`, `Compare date-aware time, working hours, weather, holidays, travel context, and meeting windows between ${city1.name} and ${city2.name}.`, '2026-07-20', '2026-07-20', `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`);
 
   return (
     <>
@@ -122,6 +126,7 @@ export default async function TimeDifferencePage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
 
       {/* Breadcrumb */}
       <nav className="container mx-auto px-4 py-4">
@@ -186,6 +191,7 @@ export default async function TimeDifferencePage({ params }: Props) {
         </div>
 
         <PairDatePlanner city1={city1} city2={city2} />
+        <PairTravelContext city1={city1} city2={city2} />
 
         {/* Conversion Table */}
         <div className="max-w-3xl mx-auto mb-12">
@@ -308,6 +314,7 @@ export default async function TimeDifferencePage({ params }: Props) {
             ))}
           </div>
         </div>
+        <section className="max-w-3xl mx-auto mb-12"><h2 className="text-2xl font-bold">Common timezone mistakes</h2><ul className="mt-4 list-disc pl-5 space-y-2 text-muted-foreground"><li>Treating today’s UTC offsets as permanent for future dates.</li><li>Assuming both cities change daylight-saving time on the same date.</li><li>Using abbreviations that can represent several unrelated zones.</li><li>Subtracting displayed flight clocks without accounting for calendar-day changes.</li><li>Scheduling from country names instead of city or IANA timezone identifiers.</li></ul><div className="grid sm:grid-cols-2 gap-3 mt-6"><Link className="rounded-lg border p-4" href={`/clock/${city1.citySlug}`}>Time, weather and holidays in {city1.name} →</Link><Link className="rounded-lg border p-4" href={`/clock/${city2.citySlug}`}>Time, weather and holidays in {city2.name} →</Link><Link className="rounded-lg border p-4" href="/guides/what-is-daylight-saving-time">Understand daylight saving time →</Link><Link className="rounded-lg border p-4" href="/remote-work/working-hours-overlap-calculator">Working hours overlap calculator →</Link></div></section>
 
         {/* Travel Links */}
         <div className="max-w-3xl mx-auto">

@@ -39,9 +39,10 @@ import {
   CloudSun,
   FileText,
 } from 'lucide-react';
-import { CitySearch } from './city-search';
+import { GlobalSearch } from './global-search';
 
 const toolsMenu = [
+  { name: 'Best Meeting Time', href: '/tools/meeting-time-calculator', icon: Users, description: 'Score fair times for multiple participants' },
   { name: 'World Clock', href: '/clock', icon: Clock, description: 'View current time in cities worldwide' },
   { name: 'Time Converter', href: '/time-converter', icon: Timer, description: 'Convert time between zones' },
   { name: 'Time Difference', href: '/time-difference', icon: Calculator, description: 'Calculate hours between cities' },
@@ -97,6 +98,9 @@ export function Header() {
               </NavigationMenuItem>
 
               <NavigationMenuItem>
+                <Link href="/guides" legacyBehavior passHref><NavigationMenuLink className={navigationMenuTriggerStyle()}>Guides</NavigationMenuLink></Link>
+              </NavigationMenuItem>
+              <NavigationMenuItem>
                 <Link href="/blog" legacyBehavior passHref>
                   <NavigationMenuLink className={navigationMenuTriggerStyle()}>
                     Blog
@@ -119,7 +123,7 @@ export function Header() {
         <div className="flex items-center gap-2">
           {/* Search (hidden on mobile) */}
           <div className="hidden md:block w-48 lg:w-64">
-            <CitySearch placeholder="Search city..." />
+            <GlobalSearch />
           </div>
 
           {/* Theme Toggle */}
@@ -144,7 +148,7 @@ export function Header() {
             <SheetContent side="right" className="w-[300px] sm:w-[400px]">
               <nav className="flex flex-col gap-4 mt-8">
                 {/* Mobile Search */}
-                <CitySearch placeholder="Search for a city..." className="mb-4" />
+                <GlobalSearch className="mb-4" />
 
                 {/* Tools Section */}
                 <div className="space-y-2">

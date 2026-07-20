@@ -1,5 +1,8 @@
 import { MetadataRoute } from 'next';
 import { cities } from '@/lib/timezone-data';
+import { guides } from '@/lib/guide-content';
+import { remoteWorkPages } from '@/lib/remote-work-content';
+import { schedulingTools } from '@/lib/tool-content';
 
 const BASE_URL = 'https://timepilots.netlify.app';
 
@@ -86,6 +89,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     });
   });
+
+  guides.forEach((guide) => sitemapEntries.push({ url: `${BASE_URL}/guides/${guide.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
+  remoteWorkPages.forEach((page) => sitemapEntries.push({ url: `${BASE_URL}/remote-work/${page.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
+  schedulingTools.forEach((tool) => sitemapEntries.push({ url: `${BASE_URL}/tools/${tool.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
 
   sitemapEntries.push({
     url: `${BASE_URL}/time-difference/berlin/san-francisco`,

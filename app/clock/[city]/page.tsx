@@ -23,11 +23,16 @@ import { CityTravelAffiliates, JetLagAffiliates } from '@/components/affiliate-c
 import { WeatherCard } from '@/components/weather-card';
 import { CityTimeInsights } from '@/components/city-time-insights';
 import { cityEditorial } from '@/lib/city-content';
+import { CitySchedulingSuite } from '@/components/city-scheduling-suite';
+import { PublicHolidays } from '@/components/public-holidays';
+import { getCountryInfo } from '@/lib/country-info';
 import {
   generateCityMetadata,
   generateBreadcrumbSchema,
   generateFAQSchema,
   generateCitySchema,
+  generateArticleSchema,
+  SITE_URL,
 } from '@/lib/seo-config';
 import {
   MapPin,
@@ -83,7 +88,7 @@ export default async function CityTimePage({ params }: Props) {
   const timezoneAbbr = getTimezoneAbbreviation(city.timezone);
   const utcOffsetStr = getUTCOffsetString(getTimezoneOffset(city.timezone));
   const now = new Date();
-  const { sunrise, sunset } = getSunriseSunset(city.latitude, city.longitude, now);
+  const { sunrise, sunset } = getSunriseSunset(city.latitude, city.longitude, now, city.timezone);
   const isDST = isDSTActive(city);
   const cityObservesDST = observesDST(city.timezone);
   const nextTransition = getNextTimezoneTransition(city.timezone);
@@ -91,6 +96,7 @@ export default async function CityTimePage({ params }: Props) {
   const referenceName = referenceCity === 'london' ? 'London' : 'New York';
   const cityIndex = cities.findIndex(item => item.id === city.id);
   const pairIsCurated = cityIndex < 20;
+  const countryDetails = getCountryInfo(city.country);
 
   const faqs = [
     {
@@ -121,6 +127,7 @@ export default async function CityTimePage({ params }: Props) {
 
   const faqSchema = generateFAQSchema(faqs);
   const citySchema = generateCitySchema(city);
+  const articleSchema = generateArticleSchema(`Current time and scheduling guide for ${city.name}`, `Current time, timezone rules, business hours, weather, holidays, travel context, and meeting planning for ${city.name}.`, '2026-07-20', '2026-07-20', `${SITE_URL}/clock/${city.citySlug}`);
 
   return (
     <>
@@ -137,6 +144,7 @@ export default async function CityTimePage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(citySchema) }}
       />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
 
       {/* Breadcrumb */}
       <nav className="container mx-auto px-4 py-4">
@@ -205,6 +213,8 @@ export default async function CityTimePage({ params }: Props) {
           <div className="lg:col-span-2 space-y-8">
             <WeatherCard city={city.name} citySlug={city.citySlug} latitude={city.latitude} longitude={city.longitude} timezone={city.timezone} />
             <CityTimeInsights city={city} />
+            <CitySchedulingSuite city={city} />
+            <PublicHolidays country={city.country} countryCode={countryDetails.code} />
             {cityEditorial[city.citySlug] && <section className="rounded-lg border p-5"><h2 className="text-xl font-bold mb-2">Understanding {city.name} time</h2><p className="text-muted-foreground">{cityEditorial[city.citySlug]}</p></section>}
             {/* Time Zone Information */}
             <section>
@@ -240,6 +250,8 @@ export default async function CityTimePage({ params }: Props) {
                 <StatCard label="Region" value={city.region} />
                 <StatCard label="Population" value={city.population.toLocaleString()} />
                 <StatCard label="Business Hours" value={`${city.businessHoursStart} - ${city.businessHoursEnd}`} />
+                <StatCard label="Typical Workweek" value={countryDetails.workweek} />
+                <StatCard label="Weekend" value={countryDetails.weekend} />
                 <StatCard
                   label="Sunrise / Sunset"
                   value={`${sunrise} / ${sunset}`}
@@ -262,6 +274,7 @@ export default async function CityTimePage({ params }: Props) {
                 <StatCard label="Language(s)" value={city.language} />
                 <StatCard label="Calling Code" value={city.callingCode} />
               </div>
+              <div className="mt-4 rounded-lg bg-muted/50 p-4"><h3 className="font-semibold">Travel time tip</h3><p className="text-sm text-muted-foreground mt-1">{countryDetails.travelTip}</p></div>
             </section>
 
             {/* Related Tools */}

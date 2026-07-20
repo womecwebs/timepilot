@@ -3,6 +3,9 @@ import { Globe } from 'lucide-react';
 
 const footerLinks = {
   tools: [
+    { name: 'Meeting Time Calculator', href: '/tools/meeting-time-calculator' },
+    { name: 'Business Hours Calculator', href: '/tools/business-hours-calculator' },
+    { name: 'Meeting Rotation Planner', href: '/remote-work/meeting-rotation-planner' },
     { name: 'World Clock', href: '/clock' },
     { name: 'Time Converter', href: '/time-converter' },
     { name: 'Time Difference', href: '/time-difference' },
@@ -51,7 +54,7 @@ export function Footer() {
               <span>TimePilot</span>
             </Link>
             <p className="text-sm text-muted-foreground mb-4">
-              The smart global time and travel planning platform. Know the time anywhere in the world.
+              Scheduling intelligence for global teams. Find when people should meet, not only what time it is.
             </p>
           </div>
 
@@ -130,7 +133,7 @@ export function Footer() {
             © {currentYear} TimePilot. All rights reserved.
           </p>
           <p className="text-xs text-muted-foreground">
-            Accurate global time data for travelers and remote teams worldwide.
+            Date-aware scheduling for global teams, travelers, and event organizers.
           </p>
         </div>
       </div>

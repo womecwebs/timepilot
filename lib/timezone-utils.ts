@@ -312,7 +312,8 @@ export function calculateArrivalTime(
 export function getSunriseSunset(
   latitude: number,
   longitude: number,
-  date: Date = new Date()
+  date: Date = new Date(),
+  timezone: string = 'UTC'
 ): { sunrise: string; sunset: string } {
   // Simplified calculation - for production, use a proper library
   const dayOfYear = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24));
@@ -320,7 +321,7 @@ export function getSunriseSunset(
   const declination = -23.45 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
   const hourAngle = Math.acos(-Math.tan(latitude * Math.PI / 180) * Math.tan(declination * Math.PI / 180)) * 180 / Math.PI / 15;
 
-  const solarNoon = 12 - longitude / 15;
+  const solarNoon = 12 - longitude / 15 + getTimezoneOffset(timezone, date);
   const sunrise = solarNoon - hourAngle;
   const sunset = solarNoon + hourAngle;
 

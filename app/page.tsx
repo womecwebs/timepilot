@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ClockGrid } from '@/components/live-clock';
+import { SchedulingWorkbench } from '@/components/scheduling-workbench';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
 import {
   generateFAQSchema,
@@ -168,29 +169,38 @@ export default function HomePage() {
         <div className="container mx-auto px-4 py-16 lg:py-24">
           <div className="max-w-4xl mx-auto text-center">
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
-              Know the Time{' '}
-              <span className="text-primary">Anywhere in the World</span>
+              Find the Best Time{' '}
+              <span className="text-primary">for Everyone to Meet</span>
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-              World clocks, time zone converters, meeting planners, jet lag tools, and travel
-              intelligence for global travelers and remote teams.
+              Compare every participant’s local day, protect sleep, score fair meeting windows,
+              and share a calendar-ready plan for global teams.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button size="lg" asChild>
-                <Link href="/clock">
-                  <Clock className="mr-2 h-5 w-5" />
-                  Check Time Now
+                <Link href="/tools/meeting-time-calculator">
+                  <Users className="mr-2 h-5 w-5" />
+                  Find a Meeting Time
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/time-converter">
-                  <Timer className="mr-2 h-5 w-5" />
-                  Convert Time Zones
+                <Link href="/remote-work/meeting-rotation-planner">
+                  <CalendarDays className="mr-2 h-5 w-5" />
+                  Plan a Fair Rotation
                 </Link>
               </Button>
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="container mx-auto px-4 py-12" aria-labelledby="scheduler-heading">
+        <div className="mx-auto mb-8 max-w-3xl text-center">
+          <h2 id="scheduler-heading" className="text-3xl font-bold">When should we meet?</h2>
+          <p className="mt-3 text-muted-foreground">Add participant cities to get a date-aware recommendation based on business hours, sleep protection, and fairness.</p>
+        </div>
+        <SchedulingWorkbench compact purpose="homepage" />
+        <div className="mt-5 text-center"><Link href="/tools/meeting-time-calculator" className="font-medium text-primary hover:underline">Open the complete meeting planner with ranked alternatives →</Link></div>
       </section>
 
       {/* Live Clocks Section */}
