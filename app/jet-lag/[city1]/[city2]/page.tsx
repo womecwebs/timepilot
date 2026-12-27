@@ -8,9 +8,19 @@ import {
   getTimezoneOffsetString,
 } from '@/lib/timezone-utils';
 import {
+  isTier1JetLagPair,
+  isTier1TimeDiffPair,
+} from '@/lib/indexing-config';
+import {
+  getRouteFlightEstimate,
+  buildCircadianSchedule,
+} from '@/lib/jet-lag-plan';
+import {
   generateJetLagMetadata,
   generateBreadcrumbSchema,
   generateFAQSchema,
+  generateArticleSchema,
+  SITE_URL,
 } from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -51,7 +61,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city2 = getCityBySlug(resolvedParams.city2);
 
   if (!city1 || !city2) return {};
-  return generateJetLagMetadata(city1, city2);
+  const estimate = getRouteFlightEstimate(city1, city2);
+  const jetLagResult = calculateJetLag(city1, city2, estimate.estimatedFlightHours);
+  return generateJetLagMetadata(city1, city2, {
+    indexable: isTier1JetLagPair(city1.citySlug, city2.citySlug),
+    flightHours: estimate.estimatedFlightHours,
+    recoveryDays: jetLagResult.recoveryDays,
+  });
 }
 
 export default async function JetLagPage({ params }: Props) {
@@ -63,12 +79,17 @@ export default async function JetLagPage({ params }: Props) {
     notFound();
   }
 
-  // Estimate flight duration based on distance (simplified)
-  const latDiff = Math.abs(city1.latitude - city2.latitude);
-  const lonDiff = Math.abs(city1.longitude - city2.longitude);
-  const estimatedFlightHours = Math.max(2, Math.round((latDiff + lonDiff) / 15));
-
-  const jetLagResult = calculateJetLag(city1, city2, estimatedFlightHours);
+  const flightEstimate = getRouteFlightEstimate(city1, city2);
+  const jetLagResult = calculateJetLag(city1, city2, flightEstimate.estimatedFlightHours);
+  const schedule = buildCircadianSchedule(
+    city1,
+    city2,
+    jetLagResult.recoveryDays,
+    flightEstimate.direction
+  );
+  const timeDiffLink = isTier1TimeDiffPair(city1.citySlug, city2.citySlug)
+    ? `/time-difference/${city1.citySlug}/${city2.citySlug}`
+    : '/time-difference';
 
   const severityLabels = {
     none: 'No Jet Lag',
@@ -80,21 +101,29 @@ export default async function JetLagPage({ params }: Props) {
   const faqs = [
     {
       question: `What is the jet lag from ${city1.name} to ${city2.name}?`,
-      answer: `Flying from ${city1.name} to ${city2.name} crosses ${jetLagResult.timezoneCrossed} time zones. This typically results in ${severityLabels[jetLagResult.severity].toLowerCase()}, with an estimated recovery time of ${jetLagResult.recoveryDays} day${jetLagResult.recoveryDays !== 1 ? 's' : ''}.`,
+      answer: `Flying from ${city1.name} to ${city2.name} covers roughly ${flightEstimate.distanceKm.toLocaleString()} km (${flightEstimate.distanceMiles.toLocaleString()} miles, about ${flightEstimate.estimatedFlightHours} hours) and crosses ${jetLagResult.timezoneCrossed} time zones. This typically results in ${severityLabels[jetLagResult.severity].toLowerCase()}, with an estimated recovery time of ${jetLagResult.recoveryDays} day${jetLagResult.recoveryDays !== 1 ? 's' : ''}.`,
     },
     {
       question: `How long does jet lag last when flying from ${city1.name} to ${city2.name}?`,
-      answer: `Jet lag from ${city1.name} to ${city2.name} typically takes ${jetLagResult.recoveryDays} day${jetLagResult.recoveryDays !== 1 ? 's' : ''} to fully recover. The general rule is 1 day per time zone crossed, though westward travel is typically easier to adjust to than eastward travel.`,
+      answer: `Jet lag from ${city1.name} to ${city2.name} typically takes ${jetLagResult.recoveryDays} day${jetLagResult.recoveryDays !== 1 ? 's' : ''} to fully recover. ${flightEstimate.directionSummary}`,
     },
   ];
 
+  const pageUrl = `${SITE_URL}/jet-lag/${city1.citySlug}/${city2.citySlug}`;
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilots.netlify.app' },
-    { name: 'Jet Lag Calculator', url: 'https://timepilots.netlify.app/jet-lag-calculator' },
-    { name: `${city1.name} to ${city2.name}`, url: `https://timepilots.netlify.app/jet-lag/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: SITE_URL },
+    { name: 'Jet Lag Calculator', url: `${SITE_URL}/jet-lag-calculator` },
+    { name: `${city1.name} to ${city2.name}`, url: pageUrl },
   ]);
 
   const faqSchema = generateFAQSchema(faqs);
+  const articleSchema = generateArticleSchema(
+    `Jet Lag Plan: ${city1.name} to ${city2.name}`,
+    `Estimated flight duration (~${flightEstimate.estimatedFlightHours}h), distance, recovery timeline, and day-by-day circadian adjustment schedule for ${city1.name} to ${city2.name}.`,
+    '2026-07-20',
+    '2026-12-27',
+    pageUrl
+  );
 
   return (
     <>
@@ -105,6 +134,10 @@ export default async function JetLagPage({ params }: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
       />
 
       {/* Breadcrumb */}
@@ -198,16 +231,63 @@ export default async function JetLagPage({ params }: Props) {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="text-center p-4 rounded-lg bg-muted/50">
-                  <div className="text-3xl font-bold">{jetLagResult.timezoneCrossed}</div>
-                  <div className="text-sm text-muted-foreground">Time Zones</div>
+                  <div className="text-2xl sm:text-3xl font-bold">{jetLagResult.timezoneCrossed}</div>
+                  <div className="text-xs sm:text-sm text-muted-foreground">Time Zones</div>
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/50">
-                  <div className="text-3xl font-bold">{jetLagResult.recoveryDays}</div>
-                  <div className="text-sm text-muted-foreground">Days to Recover</div>
+                  <div className="text-2xl sm:text-3xl font-bold">{jetLagResult.recoveryDays}</div>
+                  <div className="text-xs sm:text-sm text-muted-foreground">Days to Recover</div>
+                </div>
+                <div className="text-center p-4 rounded-lg bg-muted/50">
+                  <div className="text-2xl sm:text-3xl font-bold">~{flightEstimate.estimatedFlightHours}h</div>
+                  <div className="text-xs sm:text-sm text-muted-foreground">Est. Flight</div>
+                </div>
+                <div className="text-center p-4 rounded-lg bg-muted/50">
+                  <div className="text-2xl sm:text-3xl font-bold">{flightEstimate.distanceKm.toLocaleString()}</div>
+                  <div className="text-xs sm:text-sm text-muted-foreground">km ({flightEstimate.distanceMiles.toLocaleString()} mi)</div>
                 </div>
               </div>
+              <p className="mt-4 text-sm text-muted-foreground text-center">
+                {flightEstimate.directionSummary}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Day-by-Day Circadian Adjustment Plan */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <Card>
+            <CardHeader>
+              <CardTitle>Day-by-Day Circadian Adjustment Plan</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="py-2 pr-4 text-left font-medium">Stage</th>
+                      <th className="py-2 px-4 text-left font-medium">Sleep Target</th>
+                      <th className="py-2 px-4 text-left font-medium">Light Timing</th>
+                      <th className="py-2 pl-4 text-left font-medium">Focus</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {schedule.map((step) => (
+                      <tr key={step.dayLabel} className="border-b last:border-0 align-top">
+                        <td className="py-3 pr-4 font-medium whitespace-nowrap">{step.dayLabel}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{step.sleepTarget}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{step.lightTiming}</td>
+                        <td className="py-3 pl-4 text-muted-foreground">{step.focus}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">
+                Note: Flight times are great-circle estimates and circadian steps are general planning guidance, not medical advice.
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -259,7 +339,7 @@ export default async function JetLagPage({ params }: Props) {
                 Calculate Arrival Time
               </Button>
             </Link>
-            <Link href={`/time-difference/${city1.citySlug}/${city2.citySlug}`}>
+            <Link href={timeDiffLink}>
               <Button variant="outline" className="w-full">
                 <Clock className="mr-2 h-4 w-4" />
                 Time Difference

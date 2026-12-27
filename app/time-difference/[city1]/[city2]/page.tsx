@@ -14,7 +14,13 @@ import {
   getTimezoneAbbreviation,
   findBestMeetingTimes,
   parseTimeToHours,
+  formatHoursToClock,
 } from '@/lib/timezone-utils';
+import {
+  isTier1TimeDiffPair,
+  isTier1MeetingPair,
+  isTier1JetLagPair,
+} from '@/lib/indexing-config';
 import {
   generateTimeDifferenceMetadata,
   generateBreadcrumbSchema,
@@ -72,7 +78,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city2Data = getCityBySlug(resolvedParams.city2);
 
   if (!city1Data || !city2Data) return {};
-  return generateTimeDifferenceMetadata(city1Data, city2Data);
+  return generateTimeDifferenceMetadata(city1Data, city2Data, {
+    indexable: isTier1TimeDiffPair(city1Data.citySlug, city2Data.citySlug),
+  });
 }
 
 export default async function TimeDifferencePage({ params }: Props) {
@@ -118,13 +126,27 @@ export default async function TimeDifferencePage({ params }: Props) {
   ];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilots.netlify.app' },
-    { name: 'Time Difference', url: 'https://timepilots.netlify.app/time-difference' },
-    { name: `${city1.name} vs ${city2.name}`, url: `https://timepilots.netlify.app/time-difference/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: SITE_URL },
+    { name: 'Time Difference', url: `${SITE_URL}/time-difference` },
+    { name: `${city1.name} vs ${city2.name}`, url: `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}` },
   ]);
 
   const faqSchema = generateFAQSchema(faqs);
-  const articleSchema = generateArticleSchema(`${city1.name} and ${city2.name} time difference and scheduling guide`, `Compare date-aware time, working hours, weather, holidays, travel context, and meeting windows between ${city1.name} and ${city2.name}.`, '2026-07-20', '2026-07-20', `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`);
+  const articleSchema = generateArticleSchema(
+    `${city1.name} to ${city2.name} time difference and scheduling guide`,
+    `Compare date-aware time, working hours, weather, holidays, travel context, and meeting windows between ${city1.name} and ${city2.name}.`,
+    '2026-07-20',
+    '2026-12-27',
+    `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`
+  );
+  const sample9Am = formatHoursToClock(9 + timeDiff);
+  const sample12Pm = formatHoursToClock(12 + timeDiff);
+  const meetingLink = isTier1MeetingPair(city1.citySlug, city2.citySlug)
+    ? `/meeting-planner/${city1.citySlug}/${city2.citySlug}`
+    : '/meeting-planner';
+  const jetLagLink = isTier1JetLagPair(city1.citySlug, city2.citySlug)
+    ? `/jet-lag/${city1.citySlug}/${city2.citySlug}`
+    : '/jet-lag-calculator';
 
   return (
     <>
@@ -159,16 +181,32 @@ export default async function TimeDifferencePage({ params }: Props) {
 
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="max-w-3xl mx-auto text-center mb-12">
+        <div className="max-w-3xl mx-auto text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
             <Calculator className="h-8 w-8 text-primary" />
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold mb-4">
-            Time Difference: {city1.name} and {city2.name}
+            Time Difference: {city1.name} to {city2.name}
           </h1>
           <p className="text-lg text-muted-foreground">
             Compare time zones, calculate hours difference, and find overlapping business hours.
           </p>
+        </div>
+
+        {/* Origin-first Quick Answer */}
+        <div className="max-w-3xl mx-auto mb-8">
+          <div className="rounded-lg border bg-muted/40 p-4 text-sm text-center">
+            <span className="font-semibold text-foreground">Quick answer: </span>
+            {timeDiff === 0 ? (
+              <span>
+                {city1.name} and {city2.name} are on the exact same clock time right now. When it is <strong>09:00</strong> in {city1.name}, it is <strong>{sample9Am}</strong> in {city2.name}.
+              </span>
+            ) : (
+              <span>
+                When it is <strong>09:00</strong> in {city1.name}, it is <strong>{sample9Am}</strong> in {city2.name} (and <strong>12:00</strong> in {city1.name} is <strong>{sample12Pm}</strong> in {city2.name}). {city2.name} is currently {Math.abs(timeDiff)} hours {isAhead ? 'ahead of' : 'behind'} {city1.name}.
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Main Result */}
@@ -301,13 +339,13 @@ export default async function TimeDifferencePage({ params }: Props) {
         <div className="max-w-3xl mx-auto mb-12">
           <div className="flex flex-col sm:flex-row gap-4">
             <Button asChild className="flex-1">
-              <Link href={`/meeting-planner/${city1.citySlug}/${city2.citySlug}`}>
+              <Link href={meetingLink}>
                 <CalendarDays className="mr-2 h-4 w-4" />
                 Schedule a Meeting
               </Link>
             </Button>
             <Button variant="outline" asChild className="flex-1">
-              <Link href={`/jet-lag/${city1.citySlug}/${city2.citySlug}`}>
+              <Link href={jetLagLink}>
                 <Clock className="mr-2 h-4 w-4" />
                 Jet Lag Calculator
               </Link>

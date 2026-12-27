@@ -1,13 +1,22 @@
 import { Metadata } from 'next';
 import { City } from './timezone-data';
-import { getTimeDifference } from './timezone-utils';
+import {
+  getTimeDifference,
+  getTimezoneAbbreviation,
+  getTimezoneOffset,
+  getUTCOffsetString,
+  formatHoursToClock,
+} from './timezone-utils';
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://timepilots.netlify.app';
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://timepilots.netlify.app').replace(/\/+$/, '');
 export const SITE_NAME = 'TimePilot';
 export const SITE_TAGLINE = 'The Smart Global Time & Travel Planning Platform';
 
 export function canonicalUrl(path: string = '/'): string {
-  return new URL(path, `${SITE_URL}/`).toString();
+  const cleanPath = path.split('?')[0].split('#')[0];
+  if (!cleanPath || cleanPath === '/') return SITE_URL;
+  const normalized = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
+  return `${SITE_URL}${normalized.replace(/\/+$/, '')}`;
 }
 
 export const defaultMetadata: Metadata = {
@@ -65,8 +74,11 @@ export const defaultMetadata: Metadata = {
 };
 
 export function generateCityMetadata(city: City): Metadata {
-  const title = `Time in ${city.name}, ${city.country}`;
-  const description = `Check the live local time in ${city.name}, ${city.country}, with timezone, UTC offset, DST status, sunrise/sunset, holidays, and weather.`;
+  const abbr = getTimezoneAbbreviation(city.timezone);
+  const offset = getUTCOffsetString(getTimezoneOffset(city.timezone));
+  const title = `Time in ${city.name} Now — ${abbr} (${offset})`;
+  const description = `Current local time in ${city.name}, ${city.country} (${abbr}, ${offset}). Live clock, DST status, sunrise/sunset, holidays, weather, and business hours.`;
+  const url = canonicalUrl(`/clock/${city.citySlug}`);
 
   return {
     title,
@@ -85,7 +97,7 @@ export function generateCityMetadata(city: City): Metadata {
       title,
       description,
       type: 'website',
-      url: `${SITE_URL}/clock/${city.citySlug}`,
+      url,
     },
     twitter: {
       card: 'summary_large_image',
@@ -93,23 +105,38 @@ export function generateCityMetadata(city: City): Metadata {
       description,
     },
     alternates: {
-      canonical: `${SITE_URL}/clock/${city.citySlug}`,
+      canonical: url,
     },
   };
 }
 
-export function generateTimeDifferenceMetadata(city1: City, city2: City): Metadata {
+export function generateTimeDifferenceMetadata(
+  city1: City,
+  city2: City,
+  options?: { indexable?: boolean }
+): Metadata {
   const difference = getTimeDifference(city1, city2);
   const absDiff = Number(Math.abs(difference).toFixed(2));
-  const title = `${city1.name} to ${city2.name} Time Difference (${absDiff}h)`;
+  const directionWord = difference === 0 ? 'Same Time' : difference > 0 ? 'Ahead' : 'Behind';
+  const title =
+    absDiff === 0
+      ? `${city1.name} to ${city2.name}: Same Time`
+      : `${city1.name} to ${city2.name}: ${absDiff}h ${directionWord}`;
+  const sample9Am = formatHoursToClock(9 + difference);
   const description =
     absDiff === 0
-      ? `${city1.name} and ${city2.name} are in the same UTC offset right now. Compare date-aware time zones, working hours, and meeting slots.`
-      : `${city2.name} is currently ${absDiff}h ${difference > 0 ? 'ahead of' : 'behind'} ${city1.name}. Compare date-aware time zones, working hours, and meeting times.`;
+      ? `${city1.name} and ${city2.name} share the same UTC offset right now. When it's 09:00 in ${city1.name}, it's 09:00 in ${city2.name}. Compare DST & work hours.`
+      : `${city2.name} is ${absDiff}h ${difference > 0 ? 'ahead of' : 'behind'} ${city1.name}. When it's 09:00 in ${city1.name}, it's ${sample9Am} in ${city2.name}. Date-aware DST & overlap.`;
+  const url = canonicalUrl(`/time-difference/${city1.citySlug}/${city2.citySlug}`);
+  const isIndexable = options?.indexable ?? true;
 
   return {
     title,
     description,
+    robots: {
+      index: isIndexable,
+      follow: true,
+    },
     keywords: [
       `time difference ${city1.name} ${city2.name}`,
       `${city1.name} vs ${city2.name} time`,
@@ -120,7 +147,7 @@ export function generateTimeDifferenceMetadata(city1: City, city2: City): Metada
       title,
       description,
       type: 'website',
-      url: `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
+      url,
     },
     twitter: {
       card: 'summary_large_image',
@@ -128,18 +155,36 @@ export function generateTimeDifferenceMetadata(city1: City, city2: City): Metada
       description,
     },
     alternates: {
-      canonical: `${SITE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
+      canonical: url,
     },
   };
 }
 
-export function generateJetLagMetadata(city1: City, city2: City): Metadata {
-  const title = `Jet Lag: ${city1.name} to ${city2.name}`;
-  const description = `Estimate jet lag recovery time from ${city1.name} to ${city2.name} and get direction-aware sunlight, sleep, and hydration guidance.`;
+export function generateJetLagMetadata(
+  city1: City,
+  city2: City,
+  options?: { indexable?: boolean; flightHours?: number; recoveryDays?: number }
+): Metadata {
+  const diff = getTimeDifference(city1, city2);
+  const absDiff = Number(Math.abs(diff).toFixed(1));
+  const dirLabel = diff === 0 ? '0h' : `${diff > 0 ? '+' : '-'}${absDiff}h ${diff > 0 ? 'East' : 'West'}`;
+  const title = `Jet Lag: ${city1.name} to ${city2.name} (${dirLabel})`;
+  const flightNote = options?.flightHours ? ` (~${options.flightHours}h flight)` : '';
+  const recoveryNote =
+    typeof options?.recoveryDays === 'number'
+      ? ` Estimated recovery: ${options.recoveryDays} day${options.recoveryDays === 1 ? '' : 's'}.`
+      : '';
+  const description = `Jet lag plan from ${city1.name} to ${city2.name}${flightNote}.${recoveryNote} Day-by-day sleep, sunlight, and hydration steps by travel direction.`;
+  const url = canonicalUrl(`/jet-lag/${city1.citySlug}/${city2.citySlug}`);
+  const isIndexable = options?.indexable ?? true;
 
   return {
     title,
     description,
+    robots: {
+      index: isIndexable,
+      follow: true,
+    },
     keywords: [
       `jet lag ${city1.name} ${city2.name}`,
       `${city1.name} to ${city2.name} jet lag`,
@@ -151,7 +196,7 @@ export function generateJetLagMetadata(city1: City, city2: City): Metadata {
       title,
       description,
       type: 'website',
-      url: `${SITE_URL}/jet-lag/${city1.citySlug}/${city2.citySlug}`,
+      url,
     },
     twitter: {
       card: 'summary_large_image',
@@ -159,7 +204,7 @@ export function generateJetLagMetadata(city1: City, city2: City): Metadata {
       description,
     },
     alternates: {
-      canonical: `${SITE_URL}/jet-lag/${city1.citySlug}/${city2.citySlug}`,
+      canonical: url,
     },
   };
 }

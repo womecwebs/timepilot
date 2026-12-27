@@ -11,9 +11,15 @@ import {
   getTimeDifference,
 } from '@/lib/timezone-utils';
 import {
+  isTier1MeetingPair,
+  isTier1TimeDiffPair,
+  isTier1JetLagPair,
+} from '@/lib/indexing-config';
+import {
   generateBreadcrumbSchema,
   generateFAQSchema,
   generateArticleSchema,
+  canonicalUrl,
   SITE_URL,
 } from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,11 +60,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!city1 || !city2) return {};
 
+  const indexable = isTier1MeetingPair(city1.citySlug, city2.citySlug);
+  const overlaps = calculateWorkingHoursOverlap(city1, city2);
+  const totalOverlapHours = overlaps.reduce((sum, item) => sum + item.hours, 0);
+  const overlapSummary =
+    overlaps.length > 0
+      ? `${totalOverlapHours}h daily office overlap (${overlaps.map((o) => `${o.start}–${o.end}`).join(', ')} ${city1.name} time).`
+      : `No standard business-hour overlap between ${city1.name} and ${city2.name}; includes rotation and async tips.`;
+  const url = canonicalUrl(`/meeting-planner/${city1.citySlug}/${city2.citySlug}`);
+
   return {
-    title: `Meeting Planner: ${city1.name} and ${city2.name}`,
-    description: `Find the best meeting times between ${city1.name} and ${city2.name}. Calculate overlapping business hours and schedule meetings across time zones.`,
+    title: `Meeting Times: ${city1.name} & ${city2.name}`,
+    description: `${overlapSummary} Compare local clocks, DST shifts, and best call slots.`,
+    robots: {
+      index: indexable,
+      follow: true,
+    },
     alternates: {
-      canonical: `/meeting-planner/${city1.citySlug}/${city2.citySlug}`,
+      canonical: url,
+    },
+    openGraph: {
+      title: `Meeting Times: ${city1.name} & ${city2.name}`,
+      description: `${overlapSummary} Compare local clocks, DST shifts, and best call slots.`,
+      type: 'website',
+      url,
     },
   };
 }
@@ -77,6 +102,12 @@ export default async function MeetingPlannerResult({ params }: Props) {
   const diff = getTimeDifference(city1, city2);
   const absDiff = Number(Math.abs(diff).toFixed(2));
   const totalOverlapHours = overlaps.reduce((sum, item) => sum + item.hours, 0);
+  const timeDiffLink = isTier1TimeDiffPair(city1.citySlug, city2.citySlug)
+    ? `/time-difference/${city1.citySlug}/${city2.citySlug}`
+    : '/time-difference';
+  const jetLagLink = isTier1JetLagPair(city1.citySlug, city2.citySlug)
+    ? `/jet-lag/${city1.citySlug}/${city2.citySlug}`
+    : '/jet-lag-calculator';
 
   const faqs = [
     {
@@ -303,13 +334,13 @@ export default async function MeetingPlannerResult({ params }: Props) {
         <div className="max-w-3xl mx-auto">
           <h2 className="text-xl font-bold mb-4">Related Tools</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link href={`/time-difference/${city1.citySlug}/${city2.citySlug}`}>
+            <Link href={timeDiffLink}>
               <Button variant="outline" className="w-full">
                 <Clock className="mr-2 h-4 w-4" />
                 Time Difference Calculator
               </Button>
             </Link>
-            <Link href={`/jet-lag/${city1.citySlug}/${city2.citySlug}`}>
+            <Link href={jetLagLink}>
               <Button variant="outline" className="w-full">
                 <Clock className="mr-2 h-4 w-4" />
                 Jet Lag Calculator

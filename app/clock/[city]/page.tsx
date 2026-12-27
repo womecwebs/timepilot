@@ -27,6 +27,11 @@ import { CitySchedulingSuite } from '@/components/city-scheduling-suite';
 import { PublicHolidays } from '@/components/public-holidays';
 import { getCountryInfo } from '@/lib/country-info';
 import {
+  isTier1TimeDiffPair,
+  isTier1JetLagPair,
+  isTier1MeetingPair,
+} from '@/lib/indexing-config';
+import {
   generateCityMetadata,
   generateBreadcrumbSchema,
   generateFAQSchema,
@@ -94,8 +99,20 @@ export default async function CityTimePage({ params }: Props) {
   const nextTransition = getNextTimezoneTransition(city.timezone);
   const referenceCity = city.citySlug === 'london' ? 'new-york' : 'london';
   const referenceName = referenceCity === 'london' ? 'London' : 'New York';
-  const cityIndex = cities.findIndex(item => item.id === city.id);
-  const pairIsCurated = cityIndex < 20;
+  const secondaryCity = city.citySlug === 'new-york' ? 'tokyo' : 'new-york';
+  const secondaryName = secondaryCity === 'tokyo' ? 'Tokyo' : 'New York';
+  const refTimeDiffHref = isTier1TimeDiffPair(city.citySlug, referenceCity)
+    ? `/time-difference/${city.citySlug}/${referenceCity}`
+    : '/time-difference';
+  const secTimeDiffHref = isTier1TimeDiffPair(city.citySlug, secondaryCity)
+    ? `/time-difference/${city.citySlug}/${secondaryCity}`
+    : '/time-difference';
+  const jetLagHref = isTier1JetLagPair(city.citySlug, referenceCity)
+    ? `/jet-lag/${city.citySlug}/${referenceCity}`
+    : '/jet-lag-calculator';
+  const meetingHref = isTier1MeetingPair(city.citySlug, referenceCity)
+    ? `/meeting-planner/${city.citySlug}/${referenceCity}`
+    : '/meeting-planner';
   const countryDetails = getCountryInfo(city.country);
 
   const faqs = [
@@ -120,14 +137,20 @@ export default async function CityTimePage({ params }: Props) {
   ];
 
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilots.netlify.app' },
-    { name: 'World Clock', url: 'https://timepilots.netlify.app/clock' },
-    { name: city.name, url: `https://timepilots.netlify.app/clock/${city.citySlug}` },
+    { name: 'Home', url: SITE_URL },
+    { name: 'World Clock', url: `${SITE_URL}/clock` },
+    { name: city.name, url: `${SITE_URL}/clock/${city.citySlug}` },
   ]);
 
   const faqSchema = generateFAQSchema(faqs);
   const citySchema = generateCitySchema(city);
-  const articleSchema = generateArticleSchema(`Current time and scheduling guide for ${city.name}`, `Current time, timezone rules, business hours, weather, holidays, travel context, and meeting planning for ${city.name}.`, '2026-07-20', '2026-07-20', `${SITE_URL}/clock/${city.citySlug}`);
+  const articleSchema = generateArticleSchema(
+    `Current time and scheduling guide for ${city.name}`,
+    `Current time, timezone rules, business hours, weather, holidays, travel context, and meeting planning for ${city.name}.`,
+    '2026-07-20',
+    '2026-12-27',
+    `${SITE_URL}/clock/${city.citySlug}`
+  );
 
   return (
     <>
@@ -282,7 +305,7 @@ export default async function CityTimePage({ params }: Props) {
               <h2 className="text-2xl font-bold mb-4">Plan with {city.name}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Link
-                  href={pairIsCurated ? `/time-difference/${city.citySlug}/${referenceCity}` : '/time-difference'}
+                  href={refTimeDiffHref}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
@@ -294,26 +317,22 @@ export default async function CityTimePage({ params }: Props) {
                   </div>
                 </Link>
                 <Link
-                  href={(() => {
-                    const secondaryCity = city.citySlug === 'new-york' ? 'tokyo' : 'new-york';
-                    return pairIsCurated ? `/time-difference/${city.citySlug}/${secondaryCity}` : '/time-difference';
-                  })()}
+                  href={secTimeDiffHref}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
-                    Time Difference with {city.citySlug === 'new-york' ? 'Tokyo' : 'New York'}
+                    Time Difference with {secondaryName}
                     <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
                     {(() => {
-                      const secondaryCity = city.citySlug === 'new-york' ? 'tokyo' : 'new-york';
                       const diff = getTimeDifference(city, cities.find(c => c.id === secondaryCity)!);
                       return `${Number(Math.abs(diff).toFixed(2))} hours difference`;
                     })()}
                   </div>
                 </Link>
                 <Link
-                  href={cityIndex < 15 ? `/jet-lag/${city.citySlug}/${referenceCity}` : '/jet-lag-calculator'}
+                  href={jetLagHref}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
@@ -325,7 +344,7 @@ export default async function CityTimePage({ params }: Props) {
                   </div>
                 </Link>
                 <Link
-                  href={cityIndex < 10 ? `/meeting-planner/${city.citySlug}/${referenceCity}` : '/meeting-planner'}
+                  href={meetingHref}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">

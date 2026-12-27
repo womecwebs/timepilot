@@ -10,6 +10,10 @@ const layout = await read('app/layout.tsx');
 const sitemap = await read('app/sitemap.ts');
 const seo = await read('lib/seo-config.ts');
 const timezone = await read('lib/timezone-utils.ts');
+const nextConfig = await read('next.config.js');
+const timeDiffPage = await read('app/time-difference/[city1]/[city2]/page.tsx');
+const jetLagPage = await read('app/jet-lag/[city1]/[city2]/page.tsx');
+const meetingPage = await read('app/meeting-planner/[city1]/[city2]/page.tsx');
 
 assert(!layout.includes("canonical: 'https://timepilots.netlify.app'"), 'Root layout must not canonicalize every route to the homepage.');
 assert(!sitemap.includes('lastModified: new Date(),'), 'Sitemap must not claim every URL changed now.');
@@ -18,6 +22,11 @@ assert(!layout.includes('/manifest.json'), 'Root metadata references a missing m
 assert(!seo.includes("'@type': 'SearchAction'"), 'Structured data advertises a search route that does not exist.');
 assert(timezone.includes("timeZoneName: 'longOffset'"), 'Timezone offsets must come from the IANA runtime database.');
 assert(timezone.includes('zonedDateTimeToUtc'), 'Wall-clock conversion helper is missing.');
+assert(nextConfig.includes('trailingSlash: false'), 'next.config.js must enforce trailingSlash: false for canonical consistency.');
+assert(sitemap.includes('getTier1TimeDiffPairs') && sitemap.includes('getTier1JetLagPairs') && sitemap.includes('getTier1MeetingPairs'), 'Sitemap must use centralized Tier 1 helpers from lib/indexing-config.');
+assert(timeDiffPage.includes('isTier1TimeDiffPair'), 'time-difference pair route must gate indexing with isTier1TimeDiffPair.');
+assert(jetLagPage.includes('isTier1JetLagPair'), 'jet-lag pair route must gate indexing with isTier1JetLagPair.');
+assert(meetingPage.includes('isTier1MeetingPair'), 'meeting-planner pair route must gate indexing with isTier1MeetingPair.');
 
 const canonicalRoutes = [
   'about', 'affiliate-disclosure', 'arrival-time-calculator', 'blog',
@@ -41,4 +50,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected sitemap total: 801 canonical URLs.');
+console.log('SEO source verification passed. Expected Phase 2 sitemap total: 281 canonical URLs.');

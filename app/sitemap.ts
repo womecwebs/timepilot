@@ -4,18 +4,22 @@ import { guides } from '@/lib/guide-content';
 import { remoteWorkPages } from '@/lib/remote-work-content';
 import { schedulingTools } from '@/lib/tool-content';
 import { blogPosts } from '@/lib/blog-content';
-
-const BASE_URL = 'https://timepilots.netlify.app';
+import { SITE_URL } from '@/lib/seo-config';
+import {
+  getTier1TimeDiffPairs,
+  getTier1JetLagPairs,
+  getTier1MeetingPairs,
+} from '@/lib/indexing-config';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const sitemapEntries: MetadataRoute.Sitemap = [];
 
-  // Homepage
+  // Homepage (1)
   sitemapEntries.push({
-    url: BASE_URL,
+    url: SITE_URL,
   });
 
-  // Main tools
+  // Main tools (10)
   const tools = [
     '/clock',
     '/time-converter',
@@ -31,11 +35,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   tools.forEach((path) => {
     sitemapEntries.push({
-      url: `${BASE_URL}${path}`,
+      url: `${SITE_URL}${path}`,
     });
   });
 
-  // Static pages
+  // Static pages & curated directories (15)
   const staticPages = [
     '/about',
     '/contact',
@@ -56,63 +60,63 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   staticPages.forEach((path) => {
     sitemapEntries.push({
-      url: `${BASE_URL}${path}`,
+      url: `${SITE_URL}${path}`,
     });
   });
 
+  // Blog posts (6)
   blogPosts.forEach((post) => {
     sitemapEntries.push({
-      url: `${BASE_URL}/blog/${post.slug}`,
+      url: `${SITE_URL}/blog/${post.slug}`,
       lastModified: new Date(`${post.dateModified}T00:00:00Z`),
     });
   });
 
-  // City pages
+  // City clock pages (58)
   cities.forEach((city) => {
     sitemapEntries.push({
-      url: `${BASE_URL}/clock/${city.citySlug}`,
+      url: `${SITE_URL}/clock/${city.citySlug}`,
     });
   });
 
-  // Time difference city pairs (major combinations)
-  const majorCities = cities.slice(0, 20);
-  majorCities.forEach((city1) => {
-    majorCities.forEach((city2) => {
-      if (city1.id !== city2.id) {
-        sitemapEntries.push({
-          url: `${BASE_URL}/time-difference/${city1.citySlug}/${city2.citySlug}`,
-        });
-      }
+  // Guides (10), Remote Work (8), Scheduling Tools (12)
+  guides.forEach((guide) =>
+    sitemapEntries.push({
+      url: `${SITE_URL}/guides/${guide.slug}`,
+      lastModified: new Date('2026-07-20T00:00:00Z'),
+    })
+  );
+  remoteWorkPages.forEach((page) =>
+    sitemapEntries.push({
+      url: `${SITE_URL}/remote-work/${page.slug}`,
+      lastModified: new Date('2026-07-20T00:00:00Z'),
+    })
+  );
+  schedulingTools.forEach((tool) =>
+    sitemapEntries.push({
+      url: `${SITE_URL}/tools/${tool.slug}`,
+      lastModified: new Date('2026-12-27T00:00:00Z'),
+    })
+  );
+
+  // Tier 1 Time Difference pairs (91)
+  getTier1TimeDiffPairs().forEach(({ city1, city2 }) => {
+    sitemapEntries.push({
+      url: `${SITE_URL}/time-difference/${city1}/${city2}`,
     });
   });
 
-  guides.forEach((guide) => sitemapEntries.push({ url: `${BASE_URL}/guides/${guide.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
-  remoteWorkPages.forEach((page) => sitemapEntries.push({ url: `${BASE_URL}/remote-work/${page.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
-  schedulingTools.forEach((tool) => sitemapEntries.push({ url: `${BASE_URL}/tools/${tool.slug}`, lastModified: new Date('2026-07-20T00:00:00Z') }));
-
-  sitemapEntries.push({
-    url: `${BASE_URL}/time-difference/berlin/san-francisco`,
-  });
-
-  // Jet lag pages (major combinations)
-  majorCities.slice(0, 15).forEach((city1) => {
-    majorCities.slice(0, 15).forEach((city2) => {
-      if (city1.id !== city2.id) {
-        sitemapEntries.push({
-          url: `${BASE_URL}/jet-lag/${city1.citySlug}/${city2.citySlug}`,
-        });
-      }
+  // Tier 1 Jet Lag pairs (40)
+  getTier1JetLagPairs().forEach(({ city1, city2 }) => {
+    sitemapEntries.push({
+      url: `${SITE_URL}/jet-lag/${city1}/${city2}`,
     });
   });
 
-  // Meeting planner pages
-  majorCities.slice(0, 10).forEach((city1) => {
-    majorCities.slice(0, 10).forEach((city2) => {
-      if (city1.id !== city2.id) {
-        sitemapEntries.push({
-          url: `${BASE_URL}/meeting-planner/${city1.citySlug}/${city2.citySlug}`,
-        });
-      }
+  // Tier 1 Meeting Planner pairs (30)
+  getTier1MeetingPairs().forEach(({ city1, city2 }) => {
+    sitemapEntries.push({
+      url: `${SITE_URL}/meeting-planner/${city1}/${city2}`,
     });
   });
 
