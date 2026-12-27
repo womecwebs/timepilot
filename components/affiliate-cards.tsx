@@ -1,12 +1,46 @@
-import { Plane, Hotel, Map, Car, Crown, Package } from 'lucide-react';
-import { affiliateLinks } from '@/lib/affiliate-links';
+import { Plane, Hotel, Map, Car, Crown, Package, ArrowUpRight } from 'lucide-react';
+import {
+  defaultTravelAffiliates,
+  jetLagProductOffers,
+  formatOfferForCity,
+  type AffiliateOffer,
+} from '@/lib/affiliate-links';
+import { RotatingAffiliateCard } from '@/components/affiliate-rotating-banner';
+
+function CategoryIcon({
+  category,
+  className = 'h-5 w-5',
+}: {
+  category: AffiliateOffer['category'];
+  className?: string;
+}) {
+  switch (category) {
+    case 'flights':
+      return <Plane className={className} aria-hidden="true" />;
+    case 'hotels':
+      return <Hotel className={className} aria-hidden="true" />;
+    case 'tours':
+      return <Map className={className} aria-hidden="true" />;
+    case 'transfers':
+      return <Car className={className} aria-hidden="true" />;
+    case 'jets':
+      return <Crown className={className} aria-hidden="true" />;
+    case 'gear':
+    default:
+      return <Package className={className} aria-hidden="true" />;
+  }
+}
 
 interface AffiliateCardProps {
   title: string;
   description: string;
   link: string;
   icon?: React.ReactNode;
+  eyebrow?: string;
+  partnerName?: string;
+  ctaLabel?: string;
   variant?: 'default' | 'featured';
+  compact?: boolean;
 }
 
 export function AffiliateCard({
@@ -14,96 +48,122 @@ export function AffiliateCard({
   description,
   link,
   icon,
+  eyebrow,
+  partnerName,
+  ctaLabel = 'Explore offer',
   variant = 'default',
+  compact = false,
 }: AffiliateCardProps) {
   const isFeatured = variant === 'featured';
 
   return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noopener sponsored nofollow"
-      className={`block p-4 rounded-lg border transition-all hover:shadow-lg ${
-        isFeatured
-          ? 'bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 hover:border-primary/40'
-          : 'bg-card hover:border-primary/30'
+    <div
+      className={`affiliate-glass group flex h-full flex-col justify-between ${
+        compact ? 'p-4' : 'p-5'
       }`}
     >
-      {icon && (
-        <div className={`mb-3 ${isFeatured ? 'text-primary' : 'text-muted-foreground'}`}>
-          {icon}
-        </div>
+      {isFeatured && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-16 h-32 w-32 rounded-full bg-sky-400/10 blur-2xl dark:bg-sky-400/10"
+        />
       )}
-      <h3 className={`font-semibold mb-1 ${isFeatured ? 'text-lg' : ''}`}>{title}</h3>
-      <p className="text-sm text-muted-foreground mb-3">{description}</p>
-      <span
-        className={`text-sm font-medium ${
-          isFeatured ? 'text-primary' : 'text-foreground'
-        } hover:underline`}
-      >
-        Learn more →
-      </span>
-    </a>
+
+      <div className="relative">
+        <div className="flex items-start gap-3 mb-3">
+          {icon && (
+            <div
+              className={`affiliate-icon-shell ${
+                compact ? 'h-9 w-9' : 'h-10 w-10'
+              } group-hover:scale-105`}
+            >
+              {icon}
+            </div>
+          )}
+          <div className="min-w-0 flex-1 pt-0.5">
+            {(eyebrow || partnerName) && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 mb-0.5">
+                {eyebrow && (
+                  <span className="font-medium text-sky-700 dark:text-sky-300">
+                    {eyebrow}
+                  </span>
+                )}
+                {eyebrow && partnerName && <span aria-hidden="true">·</span>}
+                {partnerName && <span>{partnerName}</span>}
+              </div>
+            )}
+            <h3
+              className={`font-semibold leading-snug text-slate-900 dark:text-white ${
+                compact ? 'text-sm' : isFeatured ? 'text-base sm:text-lg' : 'text-base'
+              }`}
+            >
+              {title}
+            </h3>
+          </div>
+        </div>
+
+        <p
+          className={`leading-relaxed text-slate-600 dark:text-slate-300 ${
+            compact ? 'text-xs mb-3.5' : 'text-sm mb-4'
+          }`}
+        >
+          {description}
+        </p>
+      </div>
+
+      <div className="relative mt-auto">
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener sponsored nofollow"
+          className={`affiliate-cta w-full ${compact ? 'text-xs py-2' : ''}`}
+        >
+          <span>{ctaLabel}</span>
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
   );
 }
 
-export function TravelAffiliates() {
-  const affiliates = [
-    {
-      title: 'Book Flights',
-      description: 'Compare prices from hundreds of airlines and find the best deals.',
-      link: affiliateLinks.kiwi.flights,
-      icon: <Plane className="h-6 w-6" />,
-    },
-    {
-      title: 'Find Hotels',
-      description: 'Discover great accommodations at competitive prices worldwide.',
-      link: affiliateLinks.expedia.hotels,
-      icon: <Hotel className="h-6 w-6" />,
-    },
-    {
-      title: 'Explore Tours',
-      description: 'Book unforgettable experiences and activities at your destination.',
-      link: affiliateLinks.viator.tours,
-      icon: <Map className="h-6 w-6" />,
-    },
-    {
-      title: 'Airport Transfers',
-      description: 'Reliable pickup and drop-off services from airports worldwide.',
-      link: affiliateLinks.kiwi.transfers,
-      icon: <Car className="h-6 w-6" />,
-    },
-    {
-      title: 'Private Jets',
-      description: 'Luxury private jet charter for discerning travelers.',
-      link: affiliateLinks.villiers.privateJets,
-      icon: <Crown className="h-6 w-6" />,
-      variant: 'featured' as const,
-    },
-    {
-      title: 'Travel Gear',
-      description: 'Essential travel accessories, gadgets, and packing essentials.',
-      link: affiliateLinks.amazon.travelProducts,
-      icon: <Package className="h-6 w-6" />,
-    },
-  ];
+export function TravelAffiliates({
+  layout = 'grid',
+  cityName,
+}: {
+  layout?: 'grid' | 'sidebar';
+  cityName?: string;
+} = {}) {
+  const isSidebar = layout === 'sidebar';
 
   return (
-    <div className="space-y-4">
-      <div className="text-xs text-muted-foreground">
-        * Affiliate links - we may earn a commission at no extra cost to you.
+    <div className="space-y-3">
+      <div className="text-[11px] text-slate-600 dark:text-slate-400">
+        Partner links — we may earn a commission at no extra cost to you.
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {affiliates.map((item, index) => (
-          <AffiliateCard
-            key={index}
-            title={item.title}
-            description={item.description}
-            link={item.link}
-            icon={item.icon}
-            variant={item.variant}
-          />
-        ))}
+      <div
+        className={
+          isSidebar
+            ? 'flex flex-col gap-3'
+            : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+        }
+      >
+        {defaultTravelAffiliates.map((offer) => {
+          const copy = formatOfferForCity(offer, cityName);
+          return (
+            <AffiliateCard
+              key={offer.id}
+              title={copy.title}
+              description={copy.description}
+              link={offer.link}
+              eyebrow={offer.eyebrow}
+              partnerName={offer.partnerName}
+              ctaLabel={offer.ctaLabel}
+              variant={offer.featured ? 'featured' : 'default'}
+              compact={isSidebar}
+              icon={<CategoryIcon category={offer.category} className={isSidebar ? 'h-4 w-4' : 'h-5 w-5'} />}
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -112,11 +172,16 @@ export function TravelAffiliates() {
 export function CityTravelAffiliates({ cityName }: { cityName: string }) {
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold">Travel to {cityName}</h3>
-      <p className="text-sm text-muted-foreground">
-        Planning a trip to {cityName}? Check out these deals:
-      </p>
-      <TravelAffiliates />
+      <div>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+          Travel to {cityName}
+        </h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Compare live travel options for your trip to {cityName}.
+        </p>
+      </div>
+      <RotatingAffiliateCard cityName={cityName} />
+      <TravelAffiliates layout="sidebar" cityName={cityName} />
     </div>
   );
 }
@@ -124,49 +189,56 @@ export function CityTravelAffiliates({ cityName }: { cityName: string }) {
 export function JetLagAffiliates() {
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold">Jet Lag Recovery Products</h3>
-      <p className="text-sm text-muted-foreground">
-        Essential products to help you recover from jet lag faster:
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <AffiliateCard
-          title="Sleep Accessories"
-          description="Eye masks, earplugs, and sleep aids for better rest."
-          link={affiliateLinks.amazon.travelProducts}
-          icon={<Package className="h-6 w-6" />}
-        />
-        <AffiliateCard
-          title="Travel Pillows"
-          description="Comfortable neck support for long flights."
-          link={affiliateLinks.amazon.travelProducts}
-          icon={<Package className="h-6 w-6" />}
-        />
-        <AffiliateCard
-          title="Jet Lag Aids"
-          description="Supplements and remedies to adjust faster."
-          link={affiliateLinks.amazon.travelProducts}
-          icon={<Package className="h-6 w-6" />}
-        />
+      <div>
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+          Jet Lag Recovery Essentials
+        </h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Helpful sleep and comfort gear for faster adjustment across time zones.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {jetLagProductOffers.map((offer) => (
+          <AffiliateCard
+            key={offer.title}
+            title={offer.title}
+            description={offer.description}
+            link={offer.link}
+            eyebrow={offer.eyebrow}
+            partnerName={offer.partnerName}
+            ctaLabel={offer.ctaLabel}
+            icon={<CategoryIcon category={offer.category} className="h-5 w-5" />}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
 export function FlightsHotelsRow() {
+  const flightOffer = defaultTravelAffiliates.find((item) => item.id === 'flights')!;
+  const hotelOffer = defaultTravelAffiliates.find((item) => item.id === 'hotels')!;
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <AffiliateCard
-        title="Compare Flights"
-        description="Find the best flight deals for your journey"
-        link={affiliateLinks.kiwi.flights}
-        icon={<Plane className="h-5 w-5" />}
+        title={flightOffer.title}
+        description={flightOffer.description}
+        link={flightOffer.link}
+        eyebrow={flightOffer.eyebrow}
+        partnerName={flightOffer.partnerName}
+        ctaLabel={flightOffer.ctaLabel}
+        icon={<Plane className="h-5 w-5 animate-tp-glide" aria-hidden="true" />}
         variant="featured"
       />
       <AffiliateCard
-        title="Book Hotels"
-        description="Discover perfect accommodations at great prices"
-        link={affiliateLinks.expedia.hotels}
-        icon={<Hotel className="h-5 w-5" />}
+        title={hotelOffer.title}
+        description={hotelOffer.description}
+        link={hotelOffer.link}
+        eyebrow={hotelOffer.eyebrow}
+        partnerName={hotelOffer.partnerName}
+        ctaLabel={hotelOffer.ctaLabel}
+        icon={<Hotel className="h-5 w-5 animate-tp-float" aria-hidden="true" />}
         variant="featured"
       />
     </div>

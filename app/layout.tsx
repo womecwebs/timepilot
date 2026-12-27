@@ -4,6 +4,10 @@ import Script from 'next/script';
 import { ThemeProvider } from '@/components/providers';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import {
+  GlobalAffiliateBanner,
+  AffiliateDisclaimerBar,
+} from '@/components/affiliate-rotating-banner';
 import { TravelPopup } from '@/components/travel-popup';
 import { Toaster } from '@/components/ui/sonner';
 import {
@@ -122,13 +126,15 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="dark"
+          enableSystem={false}
           disableTransitionOnChange
         >
           <div className="relative min-h-screen flex flex-col">
             <Header />
             <main className="flex-1">{children}</main>
+            <GlobalAffiliateBanner />
+            <AffiliateDisclaimerBar />
             <Footer />
           </div>
           <TravelPopup />

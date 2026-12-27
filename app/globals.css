@@ -80,3 +80,95 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  .affiliate-glass {
+    @apply relative overflow-hidden rounded-xl border border-slate-900/10 bg-white/80 text-slate-900 backdrop-blur-md transition-all duration-200 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-100;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  .dark .affiliate-glass {
+    box-shadow: 0 12px 36px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .affiliate-glass:hover {
+    @apply border-sky-600/40 dark:border-sky-300/40;
+    box-shadow: 0 12px 34px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+
+  .dark .affiliate-glass:hover {
+    box-shadow: 0 16px 42px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(186, 230, 253, 0.18);
+  }
+
+  .affiliate-icon-shell {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-900/10 bg-slate-100/90 text-sky-700 transition-transform duration-200 dark:border-white/10 dark:bg-slate-800/80 dark:text-sky-300;
+  }
+
+  .affiliate-cta {
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-sky-600/30 bg-sky-600 px-4 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-sky-300/30 dark:bg-sky-400/20 dark:text-sky-100 dark:hover:bg-sky-400/30;
+  }
+}
+
+@keyframes tp-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes tp-glide {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(3px) translateY(-2px);
+  }
+}
+
+@keyframes tp-offer-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+@keyframes tp-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-tp-float {
+  animation: tp-float 3.6s ease-in-out infinite;
+}
+
+.animate-tp-glide {
+  animation: tp-glide 3.2s ease-in-out infinite;
+}
+
+.animate-tp-offer-in {
+  animation: tp-offer-in 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-tp-progress {
+  transform-origin: left center;
+  animation: tp-progress 7000ms linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tp-float,
+  .animate-tp-glide,
+  .animate-tp-offer-in,
+  .animate-tp-progress {
+    animation: none;
+  }
+}
