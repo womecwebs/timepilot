@@ -3,46 +3,65 @@
 
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 # Sitemap
 Sitemap: https://timepilots.netlify.app/sitemap.xml
 
-# Crawl delay (respected by some bots)
-Crawl-delay: 1
-
 # Allow major search engines
 User-agent: Googlebot
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: Slurp
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 # Allow AI crawlers
 User-agent: GPTBot
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: Claude-Web
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: Anthropic-AI
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /api/
+Disallow: /embed/
 
-# Block bad bots
+# Block aggressive scrapers
 User-agent: MJ12bot
 Disallow: /
 

@@ -10,6 +10,7 @@ import {
 import {
   generateJetLagMetadata,
   generateBreadcrumbSchema,
+  generateFAQSchema,
 } from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,11 +21,14 @@ import {
   AlertTriangle,
   CheckCircle,
   Lightbulb,
+  ArrowRight,
 } from 'lucide-react';
 
 interface Props {
   params: Promise<{ city1: string; city2: string }>;
 }
+
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
@@ -90,11 +94,17 @@ export default async function JetLagPage({ params }: Props) {
     { name: `${city1.name} to ${city2.name}`, url: `https://timepilots.netlify.app/jet-lag/${city1.citySlug}/${city2.citySlug}` },
   ]);
 
+  const faqSchema = generateFAQSchema(faqs);
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
       {/* Breadcrumb */}
@@ -264,25 +274,5 @@ export default async function JetLagPage({ params }: Props) {
         </div>
       </div>
     </>
-  );
-}
-
-function ArrowRight({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </svg>
   );
 }

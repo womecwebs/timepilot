@@ -3,6 +3,7 @@ import { cities } from '@/lib/timezone-data';
 import { guides } from '@/lib/guide-content';
 import { remoteWorkPages } from '@/lib/remote-work-content';
 import { schedulingTools } from '@/lib/tool-content';
+import { blogPosts } from '@/lib/blog-content';
 
 const BASE_URL = 'https://timepilots.netlify.app';
 
@@ -59,15 +60,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   });
 
-  const blogPosts = [
-    ['how-to-beat-jet-lag-guide', '2024-01-15'],
-    ['best-tools-for-remote-teams', '2024-01-10'],
-  ] as const;
-
-  blogPosts.forEach(([slug, modified]) => {
+  blogPosts.forEach((post) => {
     sitemapEntries.push({
-      url: `${BASE_URL}/blog/${slug}`,
-      lastModified: new Date(`${modified}T00:00:00Z`),
+      url: `${BASE_URL}/blog/${post.slug}`,
+      lastModified: new Date(`${post.dateModified}T00:00:00Z`),
     });
   });
 

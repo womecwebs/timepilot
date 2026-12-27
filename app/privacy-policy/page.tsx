@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy - TimePilot',
+  title: 'Privacy Policy',
   description:
     'TimePilot\'s privacy policy. Learn how we collect, use, and protect your information.',
 };

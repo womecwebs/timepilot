@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Daylight Saving Time Checker - DST Dates Worldwide',
+  title: 'Daylight Saving Time Checker',
   description:
     'Check when Daylight Saving Time starts and ends in countries around the world. Never miss a DST transition again.',
 };
@@ -51,12 +51,20 @@ const dstSchedules = [
     cities: ['tel-aviv'],
     direction: 'forward',
   },
+  {
+    region: 'Egypt',
+    start: 'Last Friday in April',
+    end: 'Last Thursday in October',
+    countries: ['Egypt'],
+    cities: ['cairo'],
+    direction: 'forward',
+  },
 ];
 
 const noDSTCountries = [
   { region: 'Asia (Most)', countries: ['Japan', 'China', 'India', 'Singapore'], cities: ['tokyo', 'shanghai', 'mumbai', 'singapore'] },
   { region: 'Middle East', countries: ['UAE', 'Qatar', 'Saudi Arabia'], cities: ['dubai', 'doha'] },
-  { region: 'Africa', countries: ['South Africa', 'Egypt', 'Kenya'], cities: ['johannesburg', 'cairo', 'nairobi'] },
+  { region: 'Sub-Saharan Africa', countries: ['South Africa', 'Kenya', 'Nigeria'], cities: ['johannesburg', 'nairobi', 'lagos'] },
 ];
 
 export default function DaylightSavingTimePage() {

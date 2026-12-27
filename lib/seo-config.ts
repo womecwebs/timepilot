@@ -24,7 +24,6 @@ export const defaultMetadata: Metadata = {
     'meeting planner',
     'jet lag calculator',
     'arrival time calculator',
-    'currency converter',
     'travel planning',
     'remote work tools',
     'global time',
@@ -63,14 +62,11 @@ export const defaultMetadata: Metadata = {
   alternates: {
     canonical: SITE_URL,
   },
-  verification: {
-    google: 'your-google-verification-code',
-  },
 };
 
 export function generateCityMetadata(city: City): Metadata {
-  const title = `Current Time in ${city.name}, ${city.country} - ${city.name} Time Zone`;
-  const description = `What time is it in ${city.name}? Get the current local time, timezone, UTC offset, daylight saving info, sunrise/sunset, and travel information for ${city.name}, ${city.country}.`;
+  const title = `Time in ${city.name}, ${city.country}`;
+  const description = `Check the live local time in ${city.name}, ${city.country}, with timezone, UTC offset, DST status, sunrise/sunset, holidays, and weather.`;
 
   return {
     title,
@@ -103,9 +99,13 @@ export function generateCityMetadata(city: City): Metadata {
 }
 
 export function generateTimeDifferenceMetadata(city1: City, city2: City): Metadata {
-  const title = `Time Difference between ${city1.name} and ${city2.name} - TimePilot`;
   const difference = getTimeDifference(city1, city2);
-  const description = `${city2.name} is currently ${Math.abs(difference)} hours ${difference >= 0 ? 'ahead of' : 'behind'} ${city1.name}. Compare date-aware time zones, working hours, and meeting times.`;
+  const absDiff = Number(Math.abs(difference).toFixed(2));
+  const title = `${city1.name} to ${city2.name} Time Difference (${absDiff}h)`;
+  const description =
+    absDiff === 0
+      ? `${city1.name} and ${city2.name} are in the same UTC offset right now. Compare date-aware time zones, working hours, and meeting slots.`
+      : `${city2.name} is currently ${absDiff}h ${difference > 0 ? 'ahead of' : 'behind'} ${city1.name}. Compare date-aware time zones, working hours, and meeting times.`;
 
   return {
     title,
@@ -134,8 +134,8 @@ export function generateTimeDifferenceMetadata(city1: City, city2: City): Metada
 }
 
 export function generateJetLagMetadata(city1: City, city2: City): Metadata {
-  const title = `Jet Lag Calculator: ${city1.name} to ${city2.name} - TimePilot`;
-  const description = `Calculate jet lag recovery time for flights from ${city1.name} to ${city2.name}. Get personalized tips to minimize jet lag and adjust to the new time zone.`;
+  const title = `Jet Lag: ${city1.name} to ${city2.name}`;
+  const description = `Estimate jet lag recovery time from ${city1.name} to ${city2.name} and get direction-aware sunlight, sleep, and hydration guidance.`;
 
   return {
     title,

@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service - TimePilot',
+  title: 'Terms of Service',
   description: 'Terms and conditions for using TimePilot.',
 };
 

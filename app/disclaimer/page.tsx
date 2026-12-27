@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Disclaimer - TimePilot',
+  title: 'Disclaimer',
   description: 'TimePilot disclaimer - important information about accuracy and usage.',
 };
 

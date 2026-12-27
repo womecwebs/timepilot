@@ -3,28 +3,41 @@
 import { useState, useEffect } from 'react';
 import { X, Plane, Hotel, Map, Car, Crown, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  affiliateLinks,
-  defaultTravelAffiliates,
-} from '@/lib/affiliate-links';
+import { affiliateLinks } from '@/lib/affiliate-links';
 
 const POPUP_DISMISSED_KEY = 'timepilot-popup-dismissed';
-const POPUP_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const POPUP_INTERVAL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const FALLBACK_DELAY_MS = 45000; // 45 seconds
 
 export function TravelPopup() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     const dismissedAt = localStorage.getItem(POPUP_DISMISSED_KEY);
-    const now = Date.now();
-
-    if (!dismissedAt || now - parseInt(dismissedAt) > POPUP_INTERVAL_MS) {
-      const timer = setTimeout(() => {
-        setIsVisible(true);
-      }, 10000); // Show after 10 seconds
-
-      return () => clearTimeout(timer);
+    if (dismissedAt && Date.now() - parseInt(dismissedAt, 10) <= POPUP_INTERVAL_MS) {
+      return;
     }
+
+    let triggered = false;
+    const show = () => {
+      if (triggered) return;
+      triggered = true;
+      setIsVisible(true);
+    };
+
+    const timer = setTimeout(show, FALLBACK_DELAY_MS);
+    const onScroll = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable > 200 && window.scrollY / scrollable >= 0.5) {
+        show();
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   const handleDismiss = () => {
@@ -44,62 +57,49 @@ export function TravelPopup() {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div
-        className="relative w-full max-w-lg bg-background border rounded-xl shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-200"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="popup-title"
+    <aside
+      className="fixed bottom-4 right-4 z-40 w-[calc(100vw-2rem)] max-w-sm bg-background/95 backdrop-blur border rounded-xl shadow-lg p-4 animate-in slide-in-from-bottom-4 fade-in duration-300"
+      role="region"
+      aria-label="Travel booking options"
+    >
+      <button
+        onClick={handleDismiss}
+        className="absolute top-3 right-3 p-1 rounded-md hover:bg-muted transition-colors"
+        aria-label="Dismiss travel card"
       >
-        {/* Close Button */}
-        <button
-          onClick={handleDismiss}
-          className="absolute top-4 right-4 p-1 rounded-md hover:bg-muted transition-colors"
-          aria-label="Close popup"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <X className="h-4 w-4" />
+      </button>
 
-        {/* Header */}
-        <div className="text-center mb-6">
-          <h2 id="popup-title" className="text-2xl font-bold mb-2">
-            Planning a Trip?
-          </h2>
-          <p className="text-muted-foreground">
-            Compare flights, hotels, tours, airport transfers, and private jet options before you travel.
-          </p>
-        </div>
-
-        {/* Quick Links Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-          {quickLinks.map((item) => (
-            <a
-              key={item.name}
-              href={item.link}
-              target="_blank"
-              rel="noopener sponsored nofollow"
-              className="flex flex-col items-center gap-2 p-4 rounded-lg border hover:bg-muted hover:border-primary/30 transition-all group"
-            >
-              <item.icon className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
-              <span className="font-medium text-sm">{item.name}</span>
-            </a>
-          ))}
-        </div>
-
-        {/* Affiliate Notice */}
-        <p className="text-xs text-center text-muted-foreground mb-4">
-          * We may earn a commission from bookings at no extra cost to you.
+      <div className="pr-6 mb-3">
+        <h2 className="text-sm font-semibold">Planning a trip?</h2>
+        <p className="text-xs text-muted-foreground">
+          Compare flights, stays, and travel essentials.
         </p>
+      </div>
 
-        {/* Dismiss Button */}
-        <Button
-          variant="outline"
-          onClick={handleDismiss}
-          className="w-full"
-        >
-          No thanks, maybe later
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        {quickLinks.map((item) => (
+          <a
+            key={item.name}
+            href={item.link}
+            target="_blank"
+            rel="noopener sponsored nofollow"
+            className="flex flex-col items-center gap-1 p-2 rounded-lg border hover:bg-muted hover:border-primary/40 transition-colors"
+          >
+            <item.icon className="h-4 w-4 text-primary" />
+            <span className="font-medium text-[11px]">{item.name}</span>
+          </a>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] text-muted-foreground">
+          Affiliate links may earn us a commission.
+        </p>
+        <Button variant="ghost" size="sm" onClick={handleDismiss} className="h-7 px-2 text-xs">
+          Dismiss
         </Button>
       </div>
-    </div>
+    </aside>
   );
 }

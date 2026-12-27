@@ -162,7 +162,21 @@ export function getDayDifference(city1: City, city2: City): number {
   return 0;
 }
 
-// Calculate working hours overlap between two cities
+// Parse HH:MM string into fractional hours (e.g. "09:30" -> 9.5)
+export function parseTimeToHours(time: string): number {
+  const [hoursStr, minutesStr = '0'] = time.split(':');
+  return Number(hoursStr) + Number(minutesStr) / 60;
+}
+
+// Format fractional hours (wrapping modulo 24) as HH:MM
+export function formatHoursToClock(hours: number): string {
+  const totalMinutes = ((Math.round(hours * 60) % 1440) + 1440) % 1440;
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+}
+
+// Calculate working hours overlap between two cities (returned in city1 local time)
 export function calculateWorkingHoursOverlap(
   city1: City,
   city2: City,
@@ -170,28 +184,29 @@ export function calculateWorkingHoursOverlap(
 ): { start: string; end: string; hours: number }[] {
   const overlaps: { start: string; end: string; hours: number }[] = [];
 
-  // Convert city1 business hours to city2 timezone
-  const city1StartHour = parseInt(city1.businessHoursStart.split(':')[0]);
-  const city1EndHour = parseInt(city1.businessHoursEnd.split(':')[0]);
-  const city2StartHour = parseInt(city2.businessHoursStart.split(':')[0]);
-  const city2EndHour = parseInt(city2.businessHoursEnd.split(':')[0]);
+  const city1Start = parseTimeToHours(city1.businessHoursStart);
+  const city1End = parseTimeToHours(city1.businessHoursEnd);
+  const city2Start = parseTimeToHours(city2.businessHoursStart);
+  const city2End = parseTimeToHours(city2.businessHoursEnd);
 
-  const timeDiff = getTimeDifference(city1, city2, date);
+  // Offset from city2 back into city1's local wall-clock time
+  const diffToCity1 = getTimeDifference(city2, city1, date);
 
-  // City1's business hours in City2's timezone
-  const city1StartInCity2 = city1StartHour + timeDiff;
-  const city1EndInCity2 = city1EndHour + timeDiff;
+  // Check previous, same, and next calendar day shifts to catch midnight wraparound
+  for (const shift of [-24, 0, 24]) {
+    const city2StartInCity1 = city2Start + diffToCity1 + shift;
+    const city2EndInCity1 = city2End + diffToCity1 + shift;
 
-  // Find overlap
-  const overlapStart = Math.max(city1StartInCity2, city2StartHour);
-  const overlapEnd = Math.min(city1EndInCity2, city2EndHour);
+    const overlapStart = Math.max(city1Start, city2StartInCity1);
+    const overlapEnd = Math.min(city1End, city2EndInCity1);
 
-  if (overlapStart < overlapEnd) {
-    overlaps.push({
-      start: `${overlapStart.toString().padStart(2, '0')}:00`,
-      end: `${overlapEnd.toString().padStart(2, '0')}:00`,
-      hours: overlapEnd - overlapStart
-    });
+    if (overlapStart < overlapEnd) {
+      overlaps.push({
+        start: formatHoursToClock(overlapStart),
+        end: formatHoursToClock(overlapEnd),
+        hours: Math.round((overlapEnd - overlapStart) * 100) / 100,
+      });
+    }
   }
 
   return overlaps;
@@ -200,9 +215,9 @@ export function calculateWorkingHoursOverlap(
 // Check if it's currently business hours in a city
 export function isBusinessHours(city: City): boolean {
   const now = getCurrentTime(city.timezone);
-  const currentHour = now.getHours();
-  const startHour = parseInt(city.businessHoursStart.split(':')[0]);
-  const endHour = parseInt(city.businessHoursEnd.split(':')[0]);
+  const currentHour = now.getHours() + now.getMinutes() / 60;
+  const startHour = parseTimeToHours(city.businessHoursStart);
+  const endHour = parseTimeToHours(city.businessHoursEnd);
   return currentHour >= startHour && currentHour < endHour;
 }
 
@@ -215,9 +230,20 @@ export function calculateJetLag(
   timezoneCrossed: number;
   severity: 'none' | 'mild' | 'moderate' | 'severe';
   recoveryDays: number;
+  direction: 'east' | 'west' | 'same';
   recommendations: string[];
 } {
-  const timezoneDiff = Math.abs(getTimeDifference(departureCity, arrivalCity));
+  const signedDiff = getTimeDifference(departureCity, arrivalCity);
+  const timezoneDiff = Math.abs(signedDiff);
+  const direction: 'east' | 'west' | 'same' =
+    signedDiff > 0 ? 'east' : signedDiff < 0 ? 'west' : 'same';
+
+  const lightTip =
+    direction === 'east'
+      ? 'Get bright morning sunlight after arrival (and limit bright late-evening light) to advance your clock eastward.'
+      : direction === 'west'
+      ? 'Seek late-afternoon and early-evening daylight after arrival to delay your clock westward.'
+      : 'Get natural daylight during local daytime hours to stay energized.';
 
   let severity: 'none' | 'mild' | 'moderate' | 'severe';
   let recoveryDays: number;
@@ -226,43 +252,51 @@ export function calculateJetLag(
   if (timezoneDiff <= 2) {
     severity = 'none';
     recoveryDays = 0;
-    recommendations = ['No significant jet lag expected. Enjoy your trip!'];
+    recommendations = ['No significant jet lag expected. Stay hydrated and enjoy your trip!'];
   } else if (timezoneDiff <= 4) {
     severity = 'mild';
     recoveryDays = 1;
     recommendations = [
-      'Adjust your sleep schedule a few days before traveling',
+      'Adjust your sleep schedule by 30-60 minutes a few days before traveling',
       'Stay hydrated during the flight',
-      'Get sunlight exposure upon arrival'
+      lightTip,
     ];
   } else if (timezoneDiff <= 8) {
     severity = 'moderate';
     recoveryDays = Math.ceil(timezoneDiff / 2);
     recommendations = [
       'Start adjusting your sleep schedule 3-4 days before departure',
-      'Consider taking melatonin supplements',
-      'Avoid caffeine and alcohol during the flight',
-      'Stay hydrated and move around during the flight',
-      'Upon arrival, adapt to local meal times immediately'
+      lightTip,
+      'Avoid caffeine late in the trip and limit alcohol during the flight',
+      'Stay hydrated and walk periodically on board',
+      'Upon arrival, adapt to local meal times immediately',
     ];
   } else {
     severity = 'severe';
     recoveryDays = Math.ceil(timezoneDiff / 1.5);
     recommendations = [
-      'Begin adjusting sleep schedule a week before travel',
-      'Consider arriving a day early to recover',
-      'Use light therapy: bright light in the morning if traveling west, in the evening if traveling east',
-      'Take short naps (20-30 minutes) during the day',
-      'Stay hydrated and avoid alcohol',
-      'Plan lighter activities for the first few days'
+      'Begin adjusting your sleep schedule 5-7 days before travel',
+      'Consider arriving a day early if you have critical meetings',
+      lightTip,
+      'Keep daytime naps short (20-30 minutes) so night sleep stays protected',
+      'Stay hydrated and limit alcohol during the flight',
+      'Schedule lighter activities for the first couple of days',
     ];
+  }
+
+  if (flightDurationHours >= 10 && timezoneDiff > 2) {
+    recoveryDays += 1;
+    recommendations.push(
+      `Long-haul flight (${Math.round(flightDurationHours)}h): allow extra recovery rest for travel fatigue alongside time-zone adjustment.`
+    );
   }
 
   return {
     timezoneCrossed: Math.round(timezoneDiff),
     severity,
     recoveryDays,
-    recommendations
+    direction,
+    recommendations,
   };
 }
 
@@ -299,7 +333,12 @@ export function calculateArrivalTime(
     (calendarKey(arrivalTime, arrivalCity.timezone) - calendarKey(departureUtc, departureCity.timezone)) / 86_400_000
   );
 
-  const timeDiff = getUTCOffsetString(getTimeDifference(departureCity, arrivalCity, departureTime));
+  const diffHours = getTimeDifference(departureCity, arrivalCity, departureUtc);
+  const absHours = Number(Math.abs(diffHours).toFixed(2));
+  const timeDiff =
+    absHours === 0
+      ? 'Same time'
+      : `${diffHours > 0 ? '+' : '-'}${absHours} ${absHours === 1 ? 'hour' : 'hours'}`;
 
   return {
     arrivalTime,
@@ -315,27 +354,30 @@ export function getSunriseSunset(
   date: Date = new Date(),
   timezone: string = 'UTC'
 ): { sunrise: string; sunset: string } {
-  // Simplified calculation - for production, use a proper library
   const dayOfYear = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24));
 
   const declination = -23.45 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
-  const hourAngle = Math.acos(-Math.tan(latitude * Math.PI / 180) * Math.tan(declination * Math.PI / 180)) * 180 / Math.PI / 15;
+  const cosHourAngle = -Math.tan(latitude * Math.PI / 180) * Math.tan(declination * Math.PI / 180);
+  if (cosHourAngle <= -1) return { sunrise: 'Midnight sun', sunset: 'Midnight sun' };
+  if (cosHourAngle >= 1) return { sunrise: 'Polar night', sunset: 'Polar night' };
 
+  const hourAngle = Math.acos(cosHourAngle) * 180 / Math.PI / 15;
   const solarNoon = 12 - longitude / 15 + getTimezoneOffset(timezone, date);
   const sunrise = solarNoon - hourAngle;
   const sunset = solarNoon + hourAngle;
 
   const formatHour = (hour: number): string => {
-    const h = Math.floor(hour);
-    const m = Math.round((hour - h) * 60);
+    const totalMinutes = ((Math.round(hour * 60) % 1440) + 1440) % 1440;
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
     const period = h >= 12 ? 'PM' : 'AM';
-    const displayHour = h > 12 ? h - 12 : h;
+    const displayHour = h % 12 || 12;
     return `${displayHour}:${m.toString().padStart(2, '0')} ${period}`;
   };
 
   return {
-    sunrise: formatHour(Math.max(0, sunrise)),
-    sunset: formatHour(Math.min(24, sunset))
+    sunrise: formatHour(sunrise),
+    sunset: formatHour(sunset),
   };
 }
 
@@ -362,8 +404,8 @@ export function findBestMeetingTimes(
 
     cities.forEach(city => {
       const localHour = (hour + getTimezoneOffset(city.timezone, date) + 24) % 24;
-      const startHour = parseInt(city.businessHoursStart.split(':')[0]);
-      const endHour = parseInt(city.businessHoursEnd.split(':')[0]);
+      const startHour = parseTimeToHours(city.businessHoursStart);
+      const endHour = parseTimeToHours(city.businessHoursEnd);
 
       if (localHour >= startHour && localHour < endHour) {
         availableCities.push(city.name);

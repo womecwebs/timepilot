@@ -294,15 +294,22 @@ export default async function CityTimePage({ params }: Props) {
                   </div>
                 </Link>
                 <Link
-                  href={`/time-difference/${city.citySlug}/new-york`}
+                  href={(() => {
+                    const secondaryCity = city.citySlug === 'new-york' ? 'tokyo' : 'new-york';
+                    return pairIsCurated ? `/time-difference/${city.citySlug}/${secondaryCity}` : '/time-difference';
+                  })()}
                   className="p-4 rounded-lg border hover:border-primary transition-colors group"
                 >
                   <div className="font-medium flex items-center gap-2">
-                    Time Difference with New York
+                    Time Difference with {city.citySlug === 'new-york' ? 'Tokyo' : 'New York'}
                     <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    {getTimeDifference(city, cities.find(c => c.id === 'new-york')!)} hours difference
+                    {(() => {
+                      const secondaryCity = city.citySlug === 'new-york' ? 'tokyo' : 'new-york';
+                      const diff = getTimeDifference(city, cities.find(c => c.id === secondaryCity)!);
+                      return `${Number(Math.abs(diff).toFixed(2))} hours difference`;
+                    })()}
                   </div>
                 </Link>
                 <Link

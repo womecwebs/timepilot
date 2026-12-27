@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'About TimePilot - Global Time Zone Platform',
+  title: 'About Us',
   description:
     'Learn about TimePilot, the smart global time and travel planning platform trusted by travelers and remote teams worldwide.',
 };
@@ -140,7 +140,7 @@ export default function AboutPage() {
           TimePilot is built using the latest web technologies for speed, reliability, and accessibility.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          {['Next.js 15', 'TypeScript', 'Tailwind CSS', 'Vercel', 'Edge Computing'].map((tech) => (
+          {['Next.js', 'TypeScript', 'Tailwind CSS', 'IANA Time Zone DB', 'Open-Meteo'].map((tech) => (
             <span
               key={tech}
               className="px-4 py-2 rounded-full bg-muted text-sm font-medium"

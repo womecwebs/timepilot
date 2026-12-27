@@ -8,10 +8,15 @@ import { Button } from '@/components/ui/button';
 import {
   Mail,
   MessageSquare,
-  Send,
+  Copy,
+  Check,
+  ExternalLink,
   Twitter,
 } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'sonner';
+
+const CONTACT_EMAIL = 'hello@timepilot.io';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -20,46 +25,97 @@ export default function ContactPage() {
     subject: '',
     message: '',
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const buildMessageBody = () =>
+    [
+      `Name: ${formData.name.trim()}`,
+      `Reply-To: ${formData.email.trim()}`,
+      '',
+      formData.message.trim(),
+    ].join('\n');
+
+  const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+    formData.subject.trim() || 'TimePilot inquiry'
+  )}&body=${encodeURIComponent(buildMessageBody())}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setReady(true);
+    toast.success('Draft ready — open your email app or copy the message below.');
+  };
+
+  const handleCopyMessage = async () => {
+    try {
+      const fullText = `To: ${CONTACT_EMAIL}\nSubject: ${formData.subject.trim()}\n\n${buildMessageBody()}`;
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      toast.success('Message copied to clipboard');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Could not copy automatically. Please copy manually or use the email button.');
+    }
   };
 
   return (
     <div className="container mx-auto px-4 py-12">
-      {/* Header */}
       <div className="max-w-3xl mx-auto text-center mb-12">
         <MessageSquare className="h-16 w-16 text-primary mx-auto mb-6" />
         <h1 className="text-3xl sm:text-4xl font-bold mb-4">Contact Us</h1>
         <p className="text-lg text-muted-foreground">
-          Have a question, suggestion, or feedback? We&apos;d love to hear from you.
+          Have a timezone correction, question, or feature suggestion? Prepare a message below and send it straight from your email app.
         </p>
       </div>
 
       <div className="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Contact Form */}
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Send us a message</CardTitle>
+              <CardTitle>Compose a message</CardTitle>
             </CardHeader>
             <CardContent>
-              {submitted ? (
-                <div className="text-center py-8">
-                  <Send className="h-12 w-12 text-green-500 mx-auto mb-4" />
-                  <h3 className="text-xl font-semibold mb-2">Message Sent!</h3>
-                  <p className="text-muted-foreground">
-                    Thank you for reaching out. We&apos;ll get back to you as soon as possible.
-                  </p>
+              {ready ? (
+                <div className="space-y-4 py-4">
+                  <div className="rounded-lg border bg-primary/5 p-5">
+                    <h3 className="text-lg font-semibold mb-1">Your email draft is ready</h3>
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Because TimePilot does not store form submissions on a backend server, click below to open your email client pre-addressed to{' '}
+                      <strong>{CONTACT_EMAIL}</strong> or copy the formatted text.
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <Button asChild>
+                        <a href={mailtoHref}>
+                          <ExternalLink className="mr-2 h-4 w-4" />
+                          Open in Email App
+                        </a>
+                      </Button>
+                      <Button variant="outline" type="button" onClick={handleCopyMessage}>
+                        {copied ? (
+                          <>
+                            <Check className="mr-2 h-4 w-4" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="mr-2 h-4 w-4" />
+                            Copy Message
+                          </>
+                        )}
+                      </Button>
+                      <Button variant="ghost" type="button" onClick={() => setReady(false)}>
+                        Edit Draft
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Name</label>
+                      <label htmlFor="contact-name" className="text-sm font-medium">Name</label>
                       <Input
+                        id="contact-name"
                         value={formData.name}
                         onChange={(e) =>
                           setFormData({ ...formData, name: e.target.value })
@@ -69,8 +125,9 @@ export default function ContactPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Email</label>
+                      <label htmlFor="contact-email" className="text-sm font-medium">Email</label>
                       <Input
+                        id="contact-email"
                         type="email"
                         value={formData.email}
                         onChange={(e) =>
@@ -82,8 +139,9 @@ export default function ContactPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Subject</label>
+                    <label htmlFor="contact-subject" className="text-sm font-medium">Subject</label>
                     <Input
+                      id="contact-subject"
                       value={formData.subject}
                       onChange={(e) =>
                         setFormData({ ...formData, subject: e.target.value })
@@ -93,20 +151,21 @@ export default function ContactPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Message</label>
+                    <label htmlFor="contact-message" className="text-sm font-medium">Message</label>
                     <Textarea
+                      id="contact-message"
                       value={formData.message}
                       onChange={(e) =>
                         setFormData({ ...formData, message: e.target.value })
                       }
-                      placeholder="Your message..."
+                      placeholder="Share your message or details..."
                       rows={5}
                       required
                     />
                   </div>
                   <Button type="submit" className="w-full">
-                    <Send className="mr-2 h-4 w-4" />
-                    Send Message
+                    <Mail className="mr-2 h-4 w-4" />
+                    Prepare Email Draft
                   </Button>
                 </form>
               )}
@@ -114,20 +173,19 @@ export default function ContactPage() {
           </Card>
         </div>
 
-        {/* Contact Info */}
         <div className="space-y-6">
           <Card>
             <CardContent className="pt-6">
               <Mail className="h-8 w-8 text-primary mb-4" />
               <h3 className="font-semibold mb-2">Email</h3>
               <p className="text-sm text-muted-foreground mb-2">
-                For general inquiries:
+                For general inquiries and corrections:
               </p>
               <a
-                href="mailto:hello@timepilot.io"
+                href={`mailto:${CONTACT_EMAIL}`}
                 className="text-primary hover:underline"
               >
-                hello@timepilot.io
+                {CONTACT_EMAIL}
               </a>
             </CardContent>
           </Card>
@@ -154,6 +212,12 @@ export default function ContactPage() {
             <CardContent className="pt-6">
               <h3 className="font-semibold mb-4">Quick Links</h3>
               <div className="space-y-2">
+                <Link
+                  href="/corrections"
+                  className="block text-sm text-muted-foreground hover:text-foreground"
+                >
+                  Corrections Policy
+                </Link>
                 <Link
                   href="/about"
                   className="block text-sm text-muted-foreground hover:text-foreground"

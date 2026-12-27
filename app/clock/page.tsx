@@ -11,12 +11,13 @@ import {
   Plane,
   ArrowRight,
 } from 'lucide-react';
-import { getTimezoneOffsetString } from '@/lib/timezone-utils';
+import { getTimezoneOffsetString, observesDST } from '@/lib/timezone-utils';
+import { canonicalUrl } from '@/lib/seo-config';
 
 export const metadata: Metadata = {
-  title: 'World Clock - Current Time in Cities Worldwide',
+  title: 'World Clock — Live Time Worldwide',
   description:
-    'Check the current time in any city around the world. Live world clocks with timezone information, UTC offsets, and daylight saving status.',
+    'Check the current time in 58 major cities around the world. Live world clocks with IANA time zones, UTC offsets, and daylight saving status.',
   keywords: [
     'world clock',
     'current time',
@@ -26,11 +27,11 @@ export const metadata: Metadata = {
     'local time',
   ],
   openGraph: {
-    title: 'World Clock - Current Time in Cities Worldwide',
+    title: 'World Clock — Live Time Worldwide',
     description:
       'Check the current time in any city around the world. Live world clocks with timezone information.',
     type: 'website',
-    url: 'https://timepilot.io/clock',
+    url: canonicalUrl('/clock'),
   },
 };
 
@@ -85,7 +86,7 @@ function CityCard({ city }: { city: City }) {
         </div>
         <div className="text-right flex-shrink-0">
           <div className="text-sm font-medium">{getTimezoneOffsetString(city.timezone)}</div>
-          {city.dstOffset && (
+          {observesDST(city.timezone) && (
             <div className="text-xs text-green-500">DST</div>
           )}
         </div>

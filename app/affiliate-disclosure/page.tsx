@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Affiliate Disclosure - TimePilot',
+  title: 'Affiliate Disclosure',
   description: 'TimePilot\'s affiliate disclosure - how we earn commissions from partner links.',
 };
 

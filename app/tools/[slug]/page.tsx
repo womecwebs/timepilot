@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!tool) return {};
   const url = `${SITE_URL}/tools/${slug}`;
   return {
-    title: `${tool.title} | TimePilot`, description: tool.description,
+    title: tool.title, description: tool.description,
     alternates: { canonical: url },
     openGraph: { title: tool.title, description: tool.description, url, type: 'website' },
     twitter: { card: 'summary_large_image', title: tool.title, description: tool.description },

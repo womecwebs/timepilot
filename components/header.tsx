@@ -174,6 +174,14 @@ export function Header() {
                 {/* Other Links */}
                 <div className="space-y-2 pt-4 border-t">
                   <Link
+                    href="/guides"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 p-2 rounded-md hover:bg-accent transition-colors"
+                  >
+                    <Globe className="h-5 w-5 text-muted-foreground" />
+                    <span className="font-medium">Guides</span>
+                  </Link>
+                  <Link
                     href="/blog"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3 p-2 rounded-md hover:bg-accent transition-colors"

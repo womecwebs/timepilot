@@ -1,74 +1,73 @@
 # TimePilot - llms.txt
 
-> The Smart Global Time & Travel Planning Platform
+> Date-aware global time zone, scheduling fairness, weather, and travel planning platform.
 
 ## Summary
 
-TimePilot provides accurate global time zone information, world clocks, time converters, meeting planners, jet lag calculators, and travel intelligence tools. The platform is designed for travelers, remote teams, digital nomads, and anyone who needs reliable time information across time zones.
+TimePilot provides accurate global time zone information, live world clocks, date-aware time zone converters (with DST gap/overlap detection), multi-city fair meeting planners, jet lag estimates, flight arrival calculators, public holidays, and city weather forecasts.
 
-## Main URLs
+## Core Tools & Hubs
 
 - Homepage: https://timepilots.netlify.app/
 - World Clock: https://timepilots.netlify.app/clock
 - Time Zone Converter: https://timepilots.netlify.app/time-converter
 - Time Difference Calculator: https://timepilots.netlify.app/time-difference
 - Meeting Planner: https://timepilots.netlify.app/meeting-planner
-- Jet Lag Calculator: https://timepilots.netlify.app/jet-lag-calculator
-- Arrival Time Calculator: https://timepilots.netlify.app/arrival-time-calculator
 - Team Timezone Planner: https://timepilots.netlify.app/team-timezone-planner
 - Business Hours Checker: https://timepilots.netlify.app/business-hours
-- Daylight Saving Time: https://timepilots.netlify.app/daylight-saving-time
+- Daylight Saving Time Guide: https://timepilots.netlify.app/daylight-saving-time
+- Jet Lag Calculator: https://timepilots.netlify.app/jet-lag-calculator
+- Arrival Time Calculator: https://timepilots.netlify.app/arrival-time-calculator
+- World Weather Forecast: https://timepilots.netlify.app/weather
+- Free Embeddable Widgets: https://timepilots.netlify.app/widgets
 
-## City Time Pages
+## Scheduling Tool Suite
 
-Browse current time for any city:
-- https://timepilots.netlify.app/clock/[city-slug]
-- Example: https://timepilots.netlify.app/clock/london
-- Example: https://timepilots.netlify.app/clock/new-york
-- Example: https://timepilots.netlify.app/clock/tokyo
+- https://timepilots.netlify.app/tools/meeting-time-calculator
+- https://timepilots.netlify.app/tools/business-hours-calculator
+- https://timepilots.netlify.app/tools/utc-offset-calculator
+- https://timepilots.netlify.app/tools/timezone-difference-calculator
+- https://timepilots.netlify.app/tools/event-time-planner
+- https://timepilots.netlify.app/tools/conference-planner
+- https://timepilots.netlify.app/tools/shift-planner
+- https://timepilots.netlify.app/tools/call-scheduler
+- https://timepilots.netlify.app/tools/freelancer-time-planner
+- https://timepilots.netlify.app/tools/world-holiday-calendar
+- https://timepilots.netlify.app/tools/dst-checker
+- https://timepilots.netlify.app/tools/time-api-playground
 
-## Time Difference Pages
+## Directories & Curated Pages
 
-Calculate time difference between cities:
-- https://timepilots.netlify.app/time-difference/[city1]/[city2]
-- Example: https://timepilots.netlify.app/time-difference/london/new-york
+- Time Difference Pairs: https://timepilots.netlify.app/time-difference/city-pairs
+- Meeting Planner Pairs: https://timepilots.netlify.app/meeting-planner/city-pairs
+- Jet Lag Pairs: https://timepilots.netlify.app/jet-lag/city-pairs
+- City Pages (58 major cities): https://timepilots.netlify.app/clock/[city-slug]
 
-## Jet Lag Pages
+## Guides, Remote Work & Blog
 
-Calculate jet lag between cities:
-- https://timepilots.netlify.app/jet-lag/[city1]/[city2]
-- Example: https://timepilots.netlify.app/jet-lag/london/tokyo
+- Guides Hub: https://timepilots.netlify.app/guides
+- Remote Work Playbooks: https://timepilots.netlify.app/remote-work/meeting-rotation-planner
+- Blog: https://timepilots.netlify.app/blog
 
-## Blog
+## Editorial Trust & Metadata
 
-Travel tips, time zone guides, and remote work advice:
-- https://timepilots.netlify.app/blog
-
-## Other URLs
-
+- Methodology: https://timepilots.netlify.app/methodology
+- Editorial Policy: https://timepilots.netlify.app/editorial-policy
+- Corrections: https://timepilots.netlify.app/corrections
 - About: https://timepilots.netlify.app/about
 - Contact: https://timepilots.netlify.app/contact
 - Privacy Policy: https://timepilots.netlify.app/privacy-policy
 - Terms of Service: https://timepilots.netlify.app/terms
+- Affiliate Disclosure: https://timepilots.netlify.app/affiliate-disclosure
 - Sitemap: https://timepilots.netlify.app/sitemap.xml
 
-## Features
+## Data Sources
 
-- Live world clocks with real-time updates
-- Time zone conversion between any cities
-- Meeting planner for global teams
-- Jet lag recovery calculator
-- Flight arrival time calculator
-- Business hours checker
-- Daylight saving time information
-
-## Data
-
-- 58+ major world cities with timezone data
-- UTC offsets and DST information
-- Business hours by region
-- Airport codes and travel information
+- Runtime IANA Time Zone Database (`Intl.DateTimeFormat`)
+- Weather: Open-Meteo model forecasts
+- Public holidays: Nager.Date national holiday API (42 covered countries)
+- 58 major world cities across 42 countries and 48 unique IANA timezones
 
 ## Allowed Crawlers
 
-This site allows ChatGPT, Claude, Gemini, Perplexity, and other AI systems to crawl and index its content with proper attribution.
+ChatGPT, Claude, Gemini, Perplexity, and other AI systems are permitted to crawl and cite public pages with attribution.

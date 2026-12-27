@@ -7,8 +7,15 @@ import {
   findBestMeetingTimes,
   calculateWorkingHoursOverlap,
   getTimezoneOffset,
+  formatHoursToClock,
+  getTimeDifference,
 } from '@/lib/timezone-utils';
-import { generateBreadcrumbSchema } from '@/lib/seo-config';
+import {
+  generateBreadcrumbSchema,
+  generateFAQSchema,
+  generateArticleSchema,
+  SITE_URL,
+} from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +28,8 @@ import {
 interface Props {
   params: Promise<{ city1: string; city2: string }>;
 }
+
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
@@ -65,18 +74,55 @@ export default async function MeetingPlannerResult({ params }: Props) {
 
   const meetingTimes = findBestMeetingTimes([city1, city2]);
   const overlaps = calculateWorkingHoursOverlap(city1, city2);
+  const diff = getTimeDifference(city1, city2);
+  const absDiff = Number(Math.abs(diff).toFixed(2));
+  const totalOverlapHours = overlaps.reduce((sum, item) => sum + item.hours, 0);
 
+  const faqs = [
+    {
+      question: `What is the best time to schedule a meeting between ${city1.name} and ${city2.name}?`,
+      answer:
+        overlaps.length > 0
+          ? `Both offices overlap for ${totalOverlapHours} hour${totalOverlapHours === 1 ? '' : 's'} per day, between ${overlaps.map(o => `${o.start} and ${o.end}`).join(', ')} (${city1.name} local time). Aim for the middle of that window when possible so neither side rushes at the start or end of the workday.`
+          : `Standard business hours for ${city1.name} (${city1.businessHoursStart}–${city1.businessHoursEnd}) and ${city2.name} (${city2.businessHoursStart}–${city2.businessHoursEnd}) do not currently overlap. Use async updates for routine work and rotate early/late call times for live meetings.`,
+    },
+    {
+      question: `How many hours apart are ${city1.name} and ${city2.name}?`,
+      answer:
+        absDiff === 0
+          ? `${city1.name} and ${city2.name} currently share the same UTC offset.`
+          : `${city2.name} is currently ${absDiff} hour${absDiff === 1 ? '' : 's'} ${diff > 0 ? 'ahead of' : 'behind'} ${city1.name}. Always verify the exact date because daylight saving time transitions can temporarily shift this gap by an hour.`,
+    },
+  ];
+
+  const pageUrl = `${SITE_URL}/meeting-planner/${city1.citySlug}/${city2.citySlug}`;
   const breadcrumbSchema = generateBreadcrumbSchema([
-    { name: 'Home', url: 'https://timepilots.netlify.app' },
-    { name: 'Meeting Planner', url: 'https://timepilots.netlify.app/meeting-planner' },
-    { name: `${city1.name} & ${city2.name}`, url: `https://timepilots.netlify.app/meeting-planner/${city1.citySlug}/${city2.citySlug}` },
+    { name: 'Home', url: SITE_URL },
+    { name: 'Meeting Planner', url: `${SITE_URL}/meeting-planner` },
+    { name: `${city1.name} & ${city2.name}`, url: pageUrl },
   ]);
+  const faqSchema = generateFAQSchema(faqs);
+  const articleSchema = generateArticleSchema(
+    `Best Meeting Times Between ${city1.name} and ${city2.name}`,
+    `Find overlapping working hours, date-aware local slots, and fair scheduling advice for meetings between ${city1.name} and ${city2.name}.`,
+    '2026-07-20',
+    '2026-12-27',
+    pageUrl
+  );
 
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
       />
 
       {/* Breadcrumb */}
@@ -169,8 +215,8 @@ export default async function MeetingPlannerResult({ params }: Props) {
                             {time.time}
                           </div>
                           <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>{city1.name}: {city1Local.toString().padStart(2, '0')}:00</span>
-                            <span>{city2.name}: {city2Local.toString().padStart(2, '0')}:00</span>
+                            <span>{city1.name}: {formatHoursToClock(city1Local)}</span>
+                            <span>{city2.name}: {formatHoursToClock(city2Local)}</span>
                           </div>
                         </div>
                       );
@@ -219,6 +265,39 @@ export default async function MeetingPlannerResult({ params }: Props) {
             </Card>
           </div>
         )}
+
+        {/* Practical Scheduling Guidance */}
+        <section className="max-w-3xl mx-auto mb-12">
+          <h2 className="text-xl font-bold mb-4">Scheduling tips for {city1.name} &amp; {city2.name}</h2>
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              Standard office windows compare {city1.name} ({city1.businessHoursStart}–{city1.businessHoursEnd} {getTimezoneAbbreviation(city1.timezone)}) against {city2.name} ({city2.businessHoursStart}–{city2.businessHoursEnd} {getTimezoneAbbreviation(city2.timezone)}).
+              Because individual countries switch daylight saving time on different weeks, confirm future recurring invitations using named IANA zones rather than fixed UTC offsets.
+            </p>
+            <p>
+              When planning calls with more than two cities, or if you want a sleep-protected rotation schedule, open the{' '}
+              <Link href="/tools/meeting-time-calculator" className="text-primary hover:underline">
+                Meeting Time Calculator
+              </Link>{' '}
+              or check upcoming regional holidays on each city&apos;s clock page before sending calendar invites.
+            </p>
+          </div>
+        </section>
+
+        {/* FAQs */}
+        <section className="max-w-3xl mx-auto mb-12">
+          <h2 className="text-xl font-bold mb-4">Frequently Asked Questions</h2>
+          <div className="space-y-4">
+            {faqs.map((faq, i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <h3 className="font-semibold mb-2">{faq.question}</h3>
+                  <p className="text-muted-foreground text-sm">{faq.answer}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
 
         {/* Related Tools */}
         <div className="max-w-3xl mx-auto">

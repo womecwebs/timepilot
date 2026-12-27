@@ -41,4 +41,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected sitemap total: 797 canonical URLs.');
+console.log('SEO source verification passed. Expected sitemap total: 801 canonical URLs.');

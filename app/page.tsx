@@ -26,7 +26,25 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
+  title: {
+    absolute: 'TimePilot — World Clock, Time Zone Converter & Meeting Planner',
+  },
+  description:
+    'Find the best time for global teams to meet, compare live world clocks, convert time zones with DST accuracy, and estimate jet lag across 58 cities.',
   alternates: { canonical: '/' },
+  openGraph: {
+    title: 'TimePilot — World Clock, Time Zone Converter & Meeting Planner',
+    description:
+      'Find the best time for global teams to meet, compare live world clocks, convert time zones with DST accuracy, and estimate jet lag across 58 cities.',
+    type: 'website',
+    url: '/',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'TimePilot — World Clock, Time Zone Converter & Meeting Planner',
+    description:
+      'Find the best time for global teams to meet, compare live world clocks, convert time zones with DST accuracy, and estimate jet lag across 58 cities.',
+  },
 };
 
 const featuredTools = [

@@ -13,6 +13,7 @@ import {
   calculateWorkingHoursOverlap,
   getTimezoneAbbreviation,
   findBestMeetingTimes,
+  parseTimeToHours,
 } from '@/lib/timezone-utils';
 import {
   generateTimeDifferenceMetadata,
@@ -44,6 +45,8 @@ interface Props {
   params: Promise<{ city1: string; city2: string }>;
 }
 
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
   const majorCities = cities.slice(0, 20);
@@ -55,6 +58,10 @@ export async function generateStaticParams() {
       }
     });
   });
+
+  if (!pairs.some((p) => p.city1 === 'berlin' && p.city2 === 'san-francisco')) {
+    pairs.push({ city1: 'berlin', city2: 'san-francisco' });
+  }
 
   return pairs;
 }
@@ -92,11 +99,14 @@ export default async function TimeDifferencePage({ params }: Props) {
     {
       question: `When it is 12 PM in ${city1.name}, what time is it in ${city2.name}?`,
       answer: `When it is 12:00 PM in ${city1.name}, it is ${(() => {
-        const offset = timeDiff;
-        const hours = (12 + offset + 24) % 24;
-        if (hours === 0) return '12:00 AM (midnight)';
-        if (hours === 12) return '12:00 PM (noon)';
-        return hours > 12 ? `${hours - 12}:00 PM` : `${hours}:00 AM`;
+        const totalMinutes = ((Math.round((12 + timeDiff) * 60) % 1440) + 1440) % 1440;
+        const hours = Math.floor(totalMinutes / 60);
+        const mins = totalMinutes % 60;
+        const minStr = mins.toString().padStart(2, '0');
+        if (hours === 0 && mins === 0) return '12:00 AM (midnight)';
+        if (hours === 12 && mins === 0) return '12:00 PM (noon)';
+        const displayH = hours % 12 || 12;
+        return `${displayH}:${minStr} ${hours >= 12 ? 'PM' : 'AM'}`;
       })()} in ${city2.name}.`,
     },
     {
@@ -211,18 +221,23 @@ export default async function TimeDifferencePage({ params }: Props) {
                   </thead>
                   <tbody>
                     {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => {
-                      const targetHour = (hour + timeDiff + 24) % 24;
-                      const getSourceTime = (h: number) => {
+                      const city1BizStart = parseTimeToHours(city1.businessHoursStart);
+                      const city1BizEnd = parseTimeToHours(city1.businessHoursEnd);
+                      const formatClock12 = (fractionalHours: number) => {
+                        const totalMinutes = ((Math.round(fractionalHours * 60) % 1440) + 1440) % 1440;
+                        const h = Math.floor(totalMinutes / 60);
+                        const m = totalMinutes % 60;
                         const period = h >= 12 ? 'PM' : 'AM';
                         const displayH = h % 12 || 12;
-                        return `${displayH}:00 ${period}`;
+                        return `${displayH}:${m.toString().padStart(2, '0')} ${period}`;
                       };
+                      const isCity1Biz = hour >= city1BizStart && hour < city1BizEnd;
                       return (
                         <tr key={hour} className="border-b last:border-0">
-                          <td className="py-3 px-4">{getSourceTime(hour)}</td>
-                          <td className="py-3 px-4">{getSourceTime(targetHour)}</td>
+                          <td className="py-3 px-4">{formatClock12(hour)}</td>
+                          <td className="py-3 px-4">{formatClock12(hour + timeDiff)}</td>
                           <td className="py-3 px-4">
-                            {hour >= 9 && hour < 18 ? (
+                            {isCity1Biz ? (
                               <span className="text-xs bg-primary/10 px-2 py-1 rounded">
                                 Business Hours ({city1.name})
                               </span>
