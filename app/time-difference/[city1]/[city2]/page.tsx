@@ -29,6 +29,7 @@ import {
   SITE_URL,
 } from '@/lib/seo-config';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
+import { AdRectangle300x250 } from '@/components/ad-units';
 import { PairDatePlanner } from '@/components/pair-date-planner';
 import { PairTravelContext } from '@/components/pair-travel-context';
 import {
@@ -209,9 +210,9 @@ export default async function TimeDifferencePage({ params }: Props) {
           </div>
         </div>
 
-        {/* Main Result */}
-        <div className="max-w-3xl mx-auto mb-12">
-          <Card className="border-primary/50">
+        {/* Main Result + 300x250 Rectangle */}
+        <div className="max-w-5xl mx-auto mb-12 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-center">
+          <Card className="border-primary/50 h-full flex flex-col justify-center">
             <CardContent className="pt-8 pb-8">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center text-center">
                 <div>
@@ -236,6 +237,7 @@ export default async function TimeDifferencePage({ params }: Props) {
               </div>
             </CardContent>
           </Card>
+          <AdRectangle300x250 startIndex={0} cityName={city2.name} />
         </div>
 
         <PairDatePlanner city1={city1} city2={city2} />

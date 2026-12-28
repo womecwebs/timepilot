@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { TeamPlannerClient } from '@/components/team-planner-client';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,8 +21,8 @@ export const metadata: Metadata = {
 
 export default function TeamTimezonePlannerPage() {
   return (
-    <div className="container mx-auto px-4 py-12">
-      <div className="max-w-3xl mx-auto text-center mb-12">
+    <ToolWithSkyscraperLayout startIndex={2}>
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Users className="h-8 w-8 text-primary" />
         </div>
@@ -33,6 +34,8 @@ export default function TeamTimezonePlannerPage() {
           and find fair, DST-aware windows for live collaboration.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={2} className="mb-10" />
 
       <TeamPlannerClient />
 
@@ -69,6 +72,8 @@ export default function TeamTimezonePlannerPage() {
         </div>
       </div>
 
+      <AdBanner320x100 startIndex={5} className="my-10" />
+
       <div className="max-w-3xl mx-auto text-center">
         <Card className="bg-primary/5">
           <CardContent className="pt-6">
@@ -86,6 +91,6 @@ export default function TeamTimezonePlannerPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

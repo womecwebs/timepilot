@@ -19,6 +19,7 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 
 interface CitySelection extends City {
   selected: boolean;
@@ -48,9 +49,9 @@ export default function MeetingPlannerPage() {
   const meetingSuggestions = findBestMeetingTimes(activeCities);
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={2}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <CalendarDays className="h-8 w-8 text-primary" />
         </div>
@@ -62,6 +63,8 @@ export default function MeetingPlannerPage() {
           the most convenient times that work for everyone.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={2} className="mb-10" />
 
       {/* City Selection */}
       <Card className="max-w-3xl mx-auto mb-8">
@@ -228,6 +231,8 @@ export default function MeetingPlannerPage() {
         </div>
       )}
 
+      <AdBanner320x100 startIndex={5} className="my-10" />
+
       {/* Instructions */}
       <div className="max-w-3xl mx-auto mt-12">
         <h2 className="text-xl font-bold mb-4">How to Use</h2>
@@ -246,6 +251,6 @@ export default function MeetingPlannerPage() {
           </p>
         </div>
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

@@ -82,30 +82,27 @@
 }
 
 @layer components {
-  .affiliate-glass {
-    @apply relative overflow-hidden rounded-xl border border-slate-900/10 bg-white/80 text-slate-900 backdrop-blur-md transition-all duration-200 dark:border-white/10 dark:bg-slate-900/70 dark:text-slate-100;
-    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  .tp-ad-glass {
+    @apply relative overflow-hidden rounded-none border border-white/20 bg-neutral-950/80 text-white backdrop-blur-md transition-all duration-200;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
-  .dark .affiliate-glass {
-    box-shadow: 0 12px 36px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  .tp-ad-glass:hover {
+    @apply border-white/30;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
-  .affiliate-glass:hover {
-    @apply border-sky-600/40 dark:border-sky-300/40;
-    box-shadow: 0 12px 34px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  .tp-ad-glass-borderless {
+    @apply relative overflow-hidden rounded-none border-0 bg-neutral-950 text-white transition-all duration-200;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   }
 
-  .dark .affiliate-glass:hover {
-    box-shadow: 0 16px 42px rgba(56, 189, 248, 0.14), inset 0 1px 0 rgba(186, 230, 253, 0.18);
+  .tp-ad-cta {
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-none border border-white bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-950 transition-all duration-200 hover:bg-neutral-200 hover:border-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950;
   }
 
-  .affiliate-icon-shell {
-    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-900/10 bg-slate-100/90 text-sky-700 transition-transform duration-200 dark:border-white/10 dark:bg-slate-800/80 dark:text-sky-300;
-  }
-
-  .affiliate-cta {
-    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-sky-600/30 bg-sky-600 px-4 py-2 text-sm font-medium text-white transition-all duration-200 hover:bg-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:border-sky-300/30 dark:bg-sky-400/20 dark:text-sky-100 dark:hover:bg-sky-400/30;
+  .tp-ad-ctrl {
+    @apply flex h-7 w-7 items-center justify-center rounded-none border border-white/20 bg-black/60 text-neutral-300 backdrop-blur-sm transition-colors hover:border-white/40 hover:bg-neutral-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white;
   }
 }
 
@@ -130,7 +127,7 @@
 @keyframes tp-offer-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -156,7 +153,7 @@
 }
 
 .animate-tp-offer-in {
-  animation: tp-offer-in 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tp-offer-in 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-tp-progress {

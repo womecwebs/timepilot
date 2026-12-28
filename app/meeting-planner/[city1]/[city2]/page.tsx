@@ -24,6 +24,7 @@ import {
 } from '@/lib/seo-config';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { AdRectangle300x250 } from '@/components/ad-units';
 import {
   CalendarDays,
   Clock,
@@ -264,6 +265,11 @@ export default async function MeetingPlannerResult({ params }: Props) {
               )}
             </CardContent>
           </Card>
+        </div>
+
+        {/* 300x250 Partner Rectangle */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <AdRectangle300x250 startIndex={1} cityName={city2.name} />
         </div>
 
         {/* Overlap Details */}

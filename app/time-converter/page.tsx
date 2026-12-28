@@ -38,6 +38,7 @@ import { trackEvent } from '@/lib/analytics';
 import { WeatherCard } from '@/components/weather-card';
 import { PublicHolidays } from '@/components/public-holidays';
 import { getCountryInfo } from '@/lib/country-info';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 
 export default function TimeConverterPage() {
   const [sourceCity, setSourceCity] = useState<City | null>(null);
@@ -133,9 +134,9 @@ export default function TimeConverterPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={0}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Timer className="h-8 w-8 text-primary" />
         </div>
@@ -147,6 +148,8 @@ export default function TimeConverterPage() {
           the equivalent time in another city instantly.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={0} className="mb-10" />
 
       {/* Converter Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -353,6 +356,8 @@ export default function TimeConverterPage() {
         </div>
       </div>
 
+      <AdBanner320x100 startIndex={3} className="my-10" />
+
       {/* Instructions */}
       <div className="max-w-3xl mx-auto">
         <h2 className="text-xl font-bold mb-4">How to Use</h2>
@@ -415,6 +420,6 @@ export default function TimeConverterPage() {
         <h2>Continue planning</h2>
         <p><Link href="/meeting-planner">Find a meeting time</Link>, compare <Link href="/business-hours">global business hours</Link>, or read <Link href="/guides/utc-vs-gmt">UTC vs GMT</Link>.</p>
       </section>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

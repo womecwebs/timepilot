@@ -11,6 +11,7 @@ import {
   Globe,
   Info,
 } from 'lucide-react';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 
 export const metadata: Metadata = {
   title: 'Daylight Saving Time Checker',
@@ -69,9 +70,9 @@ const noDSTCountries = [
 
 export default function DaylightSavingTimePage() {
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={4}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <SunDim className="h-8 w-8 text-primary" />
         </div>
@@ -83,6 +84,8 @@ export default function DaylightSavingTimePage() {
           different times, which can affect scheduling and meeting times.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={4} className="mb-10" />
 
       {/* DST Regions */}
       <div className="max-w-4xl mx-auto mb-12">
@@ -140,6 +143,8 @@ export default function DaylightSavingTimePage() {
           ))}
         </div>
       </div>
+
+      <AdBanner320x100 startIndex={1} className="my-10" />
 
       {/* No DST Countries */}
       <div className="max-w-4xl mx-auto mb-12">
@@ -208,6 +213,6 @@ export default function DaylightSavingTimePage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

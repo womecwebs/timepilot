@@ -14,6 +14,7 @@ import {
   XCircle,
   Globe,
 } from 'lucide-react';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 
 export default function BusinessHoursPage() {
   const [selectedCities, setSelectedCities] = useState<City[]>([]);
@@ -29,9 +30,9 @@ export default function BusinessHoursPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={3}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Briefcase className="h-8 w-8 text-primary" />
         </div>
@@ -43,6 +44,8 @@ export default function BusinessHoursPage() {
           calling international offices, clients, or partners.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={3} className="mb-10" />
 
       {/* Search */}
       <div className="max-w-xl mx-auto mb-8">
@@ -141,6 +144,8 @@ export default function BusinessHoursPage() {
         </div>
       )}
 
+      <AdBanner320x100 startIndex={0} className="my-10" />
+
       {/* Info Section */}
       <div className="max-w-3xl mx-auto mt-12">
         <Card>
@@ -171,6 +176,6 @@ export default function BusinessHoursPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 import {
   Plane,
   Clock,
@@ -58,9 +59,9 @@ export default function ArrivalTimeCalculatorPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={1}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Plane className="h-8 w-8 text-primary" />
         </div>
@@ -72,6 +73,8 @@ export default function ArrivalTimeCalculatorPage() {
           flight duration, and day changes.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={1} className="mb-10" />
 
       {/* Calculator Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -295,10 +298,12 @@ export default function ArrivalTimeCalculatorPage() {
         </div>
       </div>
 
+      <AdBanner320x100 startIndex={4} className="my-10" />
+
       {/* Travel Links */}
       <div className="max-w-3xl mx-auto">
         <FlightsHotelsRow />
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

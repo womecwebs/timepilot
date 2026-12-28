@@ -25,6 +25,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { JetLagAffiliates } from '@/components/affiliate-cards';
+import { AdRectangle300x250 } from '@/components/ad-units';
 import {
   Plane,
   Clock,
@@ -254,6 +255,11 @@ export default async function JetLagPage({ params }: Props) {
               </p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* 300x250 Travel Partner Rectangle */}
+        <div className="max-w-3xl mx-auto mb-12">
+          <AdRectangle300x250 startIndex={0} cityName={city2.name} />
         </div>
 
         {/* Day-by-Day Circadian Adjustment Plan */}

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { JetLagAffiliates } from '@/components/affiliate-cards';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 import {
   Plane,
   Clock,
@@ -54,9 +55,9 @@ export default function JetLagCalculatorPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={0}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Plane className="h-8 w-8 text-primary" />
         </div>
@@ -68,6 +69,8 @@ export default function JetLagCalculatorPage() {
           personalized tips to minimize jet lag effects when traveling between time zones.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={0} className="mb-10" />
 
       {/* Calculator Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -291,10 +294,12 @@ export default function JetLagCalculatorPage() {
         </div>
       </div>
 
+      <AdBanner320x100 startIndex={3} className="my-10" />
+
       {/* Jet Lag Products */}
       <div className="max-w-3xl mx-auto">
         <JetLagAffiliates />
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }

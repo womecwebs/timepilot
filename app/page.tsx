@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ClockGrid } from '@/components/live-clock';
 import { SchedulingWorkbench } from '@/components/scheduling-workbench';
 import { FlightsHotelsRow } from '@/components/affiliate-cards';
+import { AdLeaderboard728x90, AdBanner728x150 } from '@/components/ad-units';
 import {
   generateFAQSchema,
   generateBreadcrumbSchema,
@@ -212,6 +213,11 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* 728x90 Leaderboard below Hero */}
+      <div className="container mx-auto px-4 pt-6 pb-2">
+        <AdLeaderboard728x90 startIndex={0} />
+      </div>
+
       <section className="container mx-auto px-4 py-12" aria-labelledby="scheduler-heading">
         <div className="mx-auto mb-8 max-w-3xl text-center">
           <h2 id="scheduler-heading" className="text-3xl font-bold">When should we meet?</h2>
@@ -274,6 +280,11 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 728x150 Feature Banner mid-page */}
+      <div className="container mx-auto px-4 pt-12 pb-2">
+        <AdBanner728x150 startIndex={2} />
+      </div>
 
       {/* Featured Tools */}
       <section className="container mx-auto px-4 py-16">

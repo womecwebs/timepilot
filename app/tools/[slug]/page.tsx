@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { SchedulingWorkbench } from '@/components/scheduling-workbench';
 import { SchedulingSidebar } from '@/components/scheduling-sidebar';
 import { ToolSpecialistPanel } from '@/components/tool-specialist-panel';
+import { AdLeaderboard728x90, AdBanner320x100 } from '@/components/ad-units';
 import { getSchedulingTool, schedulingTools } from '@/lib/tool-content';
 import { SITE_URL, generateArticleSchema, generateBreadcrumbSchema, generateFAQSchema } from '@/lib/seo-config';
 
@@ -38,7 +39,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     <main className="container mx-auto px-4 py-10">
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground"><Link href="/">Home</Link> / Scheduling tools / {tool.title}</nav>
       <header className="max-w-4xl mt-7"><p className="text-sm font-semibold uppercase tracking-wider text-primary">Scheduling, not just time</p><h1 className="mt-2 text-4xl sm:text-5xl font-bold tracking-tight">{tool.title}</h1><p className="mt-4 text-xl text-muted-foreground">{tool.intro}</p></header>
-      <div className="mt-9 grid lg:grid-cols-[minmax(0,1fr)_280px] gap-9">
+      <AdLeaderboard728x90 startIndex={0} className="mt-8" />
+      <div className="mt-9 grid lg:grid-cols-[minmax(0,1fr)_300px] gap-9">
         <div className="min-w-0 space-y-12">
           <SchedulingWorkbench purpose={tool.purpose} />
           <ToolSpecialistPanel purpose={tool.purpose} />
@@ -50,6 +52,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             <h2>Common mistake to watch for</h2>
             <p>{tool.mistakes}</p>
           </section>
+          <AdBanner320x100 startIndex={3} className="my-6" />
           <section><h2 className="text-2xl font-bold">Frequently asked questions</h2><div className="mt-4 space-y-3">{tool.faqs.map(faq => <details key={faq.question} className="rounded-lg border p-5"><summary className="cursor-pointer font-semibold">{faq.question}</summary><p className="mt-3 text-muted-foreground">{faq.answer}</p></details>)}</div></section>
         </div>
         <SchedulingSidebar current={slug} />

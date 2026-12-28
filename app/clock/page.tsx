@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import { cities, City } from '@/lib/timezone-data';
 import { CitySearch } from '@/components/city-search';
 import { ClockGrid } from '@/components/live-clock';
+import { AdLeaderboard728x90, AdBanner320x100 } from '@/components/ad-units';
 import {
   Clock,
   MapPin,
@@ -122,6 +123,8 @@ export default function WorldClockPage() {
         <div className="max-w-md mx-auto">
           <CitySearch placeholder="Search for a city..." className="w-full" />
         </div>
+
+        <AdLeaderboard728x90 startIndex={0} className="mt-8" />
       </div>
 
       {/* Live Clocks Grid */}
@@ -164,6 +167,8 @@ export default function WorldClockPage() {
           })}
         </div>
       </section>
+
+      <AdBanner320x100 startIndex={2} className="my-12" />
 
       {/* All Cities */}
       <section className="mb-16">

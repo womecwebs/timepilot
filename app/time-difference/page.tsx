@@ -22,6 +22,7 @@ import {
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
+import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
 
 export default function TimeDifferencePage() {
   const [city1, setCity1] = useState<City | null>(null);
@@ -45,9 +46,9 @@ export default function TimeDifferencePage() {
   ) : null;
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <ToolWithSkyscraperLayout startIndex={1}>
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-12">
+      <div className="max-w-3xl mx-auto text-center mb-10">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
           <Calculator className="h-8 w-8 text-primary" />
         </div>
@@ -59,6 +60,8 @@ export default function TimeDifferencePage() {
           business hours for meetings and calls.
         </p>
       </div>
+
+      <AdLeaderboard728x90 startIndex={1} className="mb-10" />
 
       {/* Input Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -249,6 +252,8 @@ export default function TimeDifferencePage() {
         </div>
       )}
 
+      <AdBanner320x100 startIndex={4} className="my-10" />
+
       {/* Popular Comparisons */}
       <div className="max-w-3xl mx-auto">
         <h2 className="text-xl font-bold mb-4">Popular Time Comparisons</h2>
@@ -283,6 +288,6 @@ export default function TimeDifferencePage() {
           })}
         </div>
       </div>
-    </div>
+    </ToolWithSkyscraperLayout>
   );
 }
