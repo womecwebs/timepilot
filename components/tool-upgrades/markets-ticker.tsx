@@ -21,12 +21,8 @@ export function MarketsTicker() {
   }, []);
 
   return (
-    <section className="mb-8 rounded-xl border border-border bg-card p-4 sm:p-5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Major Financial Markets (Live)</h2>
-        <span className="text-[11px] font-mono text-muted-foreground">Regular session hours</span>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+    <div className="border-b border-white/10">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-white/10">
         {MARKETS.map((m) => {
           let isOpen = false;
           let label = '--';
@@ -52,20 +48,22 @@ export function MarketsTicker() {
                 ? 'Weekend'
                 : curMin < m.openMin
                   ? `Opens ${Math.floor((m.openMin - curMin) / 60)}h ${(m.openMin - curMin) % 60}m`
-                  : 'After hours';
+                  : 'After hrs';
           }
           return (
-            <div key={m.code} className="border border-border bg-muted/30 p-3 space-y-1">
+            <div key={m.code} className="bg-neutral-950 px-3 py-2.5 space-y-0.5">
               <div className="flex items-center justify-between gap-1">
-                <span className="font-mono text-xs font-bold text-foreground">{m.code}</span>
-                <span className={`h-2 w-2 rounded-full ${isOpen ? 'bg-emerald-500' : 'bg-neutral-500'}`} />
+                <span className="font-mono text-[11px] font-bold text-white">{m.code}</span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-emerald-400' : 'bg-neutral-600'}`}
+                />
               </div>
-              <p className="text-[11px] text-muted-foreground">{m.city}</p>
-              <p className="font-mono text-[10px] text-foreground">{label}</p>
+              <p className="text-[10px] text-neutral-500">{m.city}</p>
+              <p className="font-mono text-[10px] tabular-nums text-neutral-300">{label}</p>
             </div>
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }

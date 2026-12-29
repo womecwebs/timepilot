@@ -10,8 +10,6 @@ import {
   Clock,
   MapPin,
   Globe,
-  Users,
-  Plane,
   ArrowRight,
 } from 'lucide-react';
 import { getTimezoneOffsetString, observesDST } from '@/lib/timezone-utils';
@@ -106,7 +104,6 @@ function CityCard({ city }: { city: City }) {
 
 export default function WorldClockPage() {
   const featuredCities = cities.filter((c) => popularCities.includes(c.id));
-  const otherCities = cities.filter((c) => !popularCities.includes(c.id));
 
   return (
     <main className="w-full">
@@ -191,14 +188,19 @@ export default function WorldClockPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="clock" />}
       >
-        <ClockPinnedStrip />
-        <section>
-          <h2 className="text-2xl font-bold mb-5 flex items-center gap-2">
-            <Globe className="h-6 w-6 text-foreground" />
-            Live Clocks — Popular Cities
-          </h2>
-          <ClockGrid cities={featuredCities} columns={3} />
-        </section>
+        <div className="rounded-none border border-white/15 bg-neutral-950 text-white shadow-[0_16px_48px_rgba(0,0,0,0.45)] overflow-hidden">
+          <ClockPinnedStrip />
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-neutral-900/50 px-4 py-2">
+            <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neutral-300">
+              <Globe className="h-3.5 w-3.5 text-neutral-400" />
+              Popular Cities
+            </h2>
+            <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
+              {featuredCities.length} live feeds
+            </span>
+          </div>
+          <ClockGrid cities={featuredCities} columns={3} variant="cockpit" />
+        </div>
       </FocusToolShell>
     </main>
   );

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Check, Copy, Download, Radio } from 'lucide-react';
+import { toast } from 'sonner';
 import { cities } from '@/lib/timezone-data';
 import { getTimezoneOffset, zonedDateTimeToUtc } from '@/lib/timezone-utils';
 import {
@@ -8,11 +10,21 @@ import {
   buildDstReminderIcs,
   findZoneTransitionsForYear,
 } from '@/lib/dst-radar';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
-import { AlertTriangle, Calendar, Check, Clock, Copy, Download, Globe, Radio } from 'lucide-react';
-import { toast } from 'sonner';
+import {
+  COCKPIT_BTN_GHOST,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_CHIP_ACTIVE_CLS,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_SELECT_CLS,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+} from '@/components/tool-cockpit';
 
 const MONITORED_ZONES = [
   { id: 'us', label: 'US East (New York)', timezone: 'America/New_York' },
@@ -30,6 +42,8 @@ const WEEKDAYS = [
   { value: 4, label: 'Thursday' },
   { value: 5, label: 'Friday' },
 ];
+
+type RadarTab = 'timeline' | 'drift' | 'transitions';
 
 function dayOfYearRatio(dateIso: string, year: number): number {
   const start = Date.UTC(year, 0, 1);
@@ -93,6 +107,7 @@ export function DstRadarClient() {
   const [meetingTime, setMeetingTime] = useState<string>('10:00');
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
   const [copiedAlert, setCopiedAlert] = useState(false);
+  const [activeTab, setActiveTab] = useState<RadarTab>('timeline');
 
   useEffect(() => {
     const now = new Date();
@@ -102,19 +117,25 @@ export function DstRadarClient() {
 
   const mismatchWindows = useMemo(() => buildAnnualMismatchWindows(year), [year]);
 
-  // Live Status Banner
   const liveStatus = useMemo(() => {
     const active = mismatchWindows.find((w) => todayIso >= w.startDate && todayIso <= w.endDate);
     if (active) {
-      return { active: true, label: `ACTIVE MISMATCH THIS WEEK: ${active.corridor} (${active.startDate} → ${active.endDate})` };
+      return {
+        active: true,
+        label: `ACTIVE MISMATCH: ${active.corridor} (${active.startDate} → ${active.endDate})`,
+      };
     }
     const todayTs = Date.parse(`${todayIso}T00:00:00Z`);
     const next = mismatchWindows
       .filter((w) => Date.parse(`${w.startDate}T00:00:00Z`) > todayTs)
+      .slice()
       .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
     if (next) {
       const days = Math.ceil((Date.parse(`${next.startDate}T00:00:00Z`) - todayTs) / 86_400_000);
-      return { active: false, label: `Next mismatch begins in ${days} day${days === 1 ? '' : 's'} (${next.corridor})` };
+      return {
+        active: false,
+        label: `Next mismatch in ${days}d (${next.corridor})`,
+      };
     }
     return { active: false, label: `No remaining mismatch windows in ${year}` };
   }, [mismatchWindows, todayIso, year]);
@@ -144,13 +165,11 @@ export function DstRadarClient() {
     [peerIds]
   );
 
-  // Week-by-week Recurring Call Drift Simulator (selected weekday across all 52 weeks)
   const weeklyDriftRows = useMemo(() => {
     const [hh, mm] = meetingTime.split(':').map((n) => parseInt(n, 10) || 0);
     const jan1 = new Date(Date.UTC(year, 0, 1));
     const firstDowOffset = (weekday - jan1.getUTCDay() + 7) % 7;
     const baselineTimes = new Map<string, string>();
-
     const rows: Array<{
       week: number;
       dateIso: string;
@@ -177,11 +196,8 @@ export function DstRadarClient() {
       peerCities.forEach((pc) => {
         const formatted = formatHourInZone(instant, pc.timezone);
         localTimes[pc.id] = formatted;
-        if (!baselineTimes.has(pc.id)) {
-          baselineTimes.set(pc.id, formatted);
-        } else if (baselineTimes.get(pc.id) !== formatted) {
-          driftedCities.push(pc.name);
-        }
+        if (!baselineTimes.has(pc.id)) baselineTimes.set(pc.id, formatted);
+        else if (baselineTimes.get(pc.id) !== formatted) driftedCities.push(pc.name);
       });
 
       rows.push({
@@ -196,7 +212,6 @@ export function DstRadarClient() {
 
   const driftedWeeks = weeklyDriftRows.filter((r) => r.driftedCities.length > 0);
   const displayedDriftWeeks = useMemo(() => {
-    // Show first baseline week plus all transition/drifted milestones (compact scannable view)
     const picks: typeof weeklyDriftRows = [];
     weeklyDriftRows.forEach((row, idx) => {
       const prev = weeklyDriftRows[idx - 1];
@@ -211,8 +226,8 @@ export function DstRadarClient() {
 
   const slackHeadsUp = useMemo(() => {
     const first = displayedDriftWeeks[0];
-    const lines = [
-      `Heads-up: DST shifts will affect our recurring ${WEEKDAYS.find((d) => d.value === weekday)?.label || 'Monday'} ${meetingTime} ${anchorCity.name} call in ${year}.`,
+    return [
+      `Heads-up: DST shifts affect our recurring ${WEEKDAYS.find((d) => d.value === weekday)?.label || 'Monday'} ${meetingTime} ${anchorCity.name} call in ${year}.`,
       driftedWeeks.length > 0
         ? `${driftedWeeks.length} week(s) shift local times for: ${Array.from(new Set(driftedWeeks.flatMap((r) => r.driftedCities))).join(', ')}.`
         : `No shift detected for selected cities in ${year}.`,
@@ -220,15 +235,16 @@ export function DstRadarClient() {
         ? `Baseline (${first.dateIso}): ${peerCities.map((p) => `${p.name} ${first.localTimes[p.id]}`).join(' · ')}`
         : '',
       `Check exact schedule: https://timepilots.netlify.app/tools/dst-mismatch-radar`,
-    ].filter(Boolean);
-    return lines.join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
   }, [weekday, meetingTime, anchorCity.name, year, driftedWeeks, displayedDriftWeeks, peerCities]);
 
   const handleCopyAlert = async () => {
     try {
       await navigator.clipboard.writeText(slackHeadsUp);
       setCopiedAlert(true);
-      toast.success('Copied Slack / Email DST heads-up alert');
+      toast.success('Copied Slack / Email DST alert');
       setTimeout(() => setCopiedAlert(false), 1800);
     } catch {
       toast.error('Clipboard access was blocked.');
@@ -236,10 +252,9 @@ export function DstRadarClient() {
   };
 
   const handleDownloadReminder = (id: string, title: string, dateIso: string, description: string) => {
-    const ics = buildDstReminderIcs(title, dateIso, description);
-    downloadBlob(`timepilot-dst-reminder-${dateIso}.ics`, ics);
+    downloadBlob(`timepilot-dst-reminder-${dateIso}.ics`, buildDstReminderIcs(title, dateIso, description));
     setDownloadedId(id);
-    setTimeout(() => setDownloadedId(null), 2500);
+    setTimeout(() => setDownloadedId(null), 2000);
   };
 
   const handleDownloadAnnualFeed = () => {
@@ -247,10 +262,8 @@ export function DstRadarClient() {
     toast.success(`Downloaded ${year} Global DST .ics feed`);
   };
 
-  // Exportable 2027-2028 journalist / HR mismatch dataset (CSV & JSON)
-  const buildDatasetRows = () => {
-    const years = [2027, 2028];
-    return years.flatMap((y) =>
+  const buildDatasetRows = () =>
+    [2027, 2028].flatMap((y) =>
       buildAnnualMismatchWindows(y).map((w) => ({
         year: y,
         corridor: w.corridor,
@@ -261,7 +274,6 @@ export function DstRadarClient() {
         lon_offset_jan: getTimezoneOffset('Europe/London', new Date(`${y}-01-15T12:00:00Z`)),
       }))
     );
-  };
 
   const downloadDatasetCsv = () => {
     const rows = buildDatasetRows();
@@ -270,88 +282,94 @@ export function DstRadarClient() {
       (r) => `${r.year},"${r.corridor}",${r.start_date},${r.end_date},"${r.summary.replace(/"/g, '""')}"`
     );
     downloadBlob('timepilot-dst-mismatch-2027-2028.csv', [header, ...body].join('\n'), 'text/csv;charset=utf-8');
-    toast.success('Downloaded 2027–2028 DST mismatch CSV dataset');
+    toast.success('Downloaded 2027–2028 CSV dataset');
   };
 
   const downloadDatasetJson = () => {
-    const rows = buildDatasetRows();
     downloadBlob(
       'timepilot-dst-mismatch-2027-2028.json',
-      JSON.stringify({ source: 'TimePilot (timepilots.netlify.app)', dataset: '2027-2028 Global DST Mismatch Windows', rows }, null, 2),
+      JSON.stringify(
+        { source: 'TimePilot (timepilots.netlify.app)', dataset: '2027-2028 Global DST Mismatch Windows', rows: buildDatasetRows() },
+        null,
+        2
+      ),
       'application/json;charset=utf-8'
     );
-    toast.success('Downloaded 2027–2028 DST mismatch JSON dataset');
+    toast.success('Downloaded 2027–2028 JSON dataset');
   };
 
   return (
-    <div className="space-y-8">
-      {/* Live Status Banner */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs font-medium ${
-          liveStatus.active
-            ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-            : 'border-border bg-card text-foreground'
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <Radio className={`h-4 w-4 shrink-0 ${liveStatus.active ? 'text-amber-400' : 'text-emerald-400'}`} />
-          <span>{liveStatus.label}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {[2026, 2027, 2028].map((y) => (
-            <button
-              key={y}
-              type="button"
-              onClick={() => setYear(y)}
-              className={`border px-3 py-1 text-xs font-mono font-semibold transition-colors ${
-                year === y
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-muted/40 hover:border-foreground/50'
-              }`}
-            >
-              {y}
+    <CockpitFrame>
+      <CockpitHeader
+        title={
+          <>
+            <Radio className={`h-4 w-4 ${liveStatus.active ? 'text-amber-400' : 'text-emerald-400'}`} />
+            <span>DST Mismatch Radar</span>
+          </>
+        }
+        meta={<span className={liveStatus.active ? 'text-amber-300' : 'text-neutral-400'}>{liveStatus.label}</span>}
+        actions={
+          <>
+            <div className="inline-flex border border-white/15 bg-neutral-950 p-0.5 text-[11px]">
+              {[2026, 2027, 2028].map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setYear(y)}
+                  className={`px-2 py-1 font-mono tabular-nums transition-colors ${
+                    year === y
+                      ? 'bg-white text-neutral-950 font-semibold'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={handleDownloadAnnualFeed} className={COCKPIT_BTN_PRIMARY}>
+              <Download className="h-3.5 w-3.5" />
+              Annual .ics
             </button>
-          ))}
-          <Button variant="outline" size="sm" onClick={handleDownloadAnnualFeed} className="h-7 text-xs">
-            <Download className="mr-1.5 h-3 w-3" />
-            Annual .ics
-          </Button>
-          <SaveToDashboardLink href="/dashboard/dst-radar" />
-        </div>
-      </div>
+            <SaveToDashboardLink href="/dashboard/dst-radar" label="Dashboard" />
+          </>
+        }
+      />
 
-      {/* 12-Month Divergence Timeline */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-muted-foreground" />
-            {year} Mismatch Window Timeline
-          </CardTitle>
-          <CardDescription>
-            Amber bars mark exact calendar weeks when normal hour gaps break because regions switch clocks on different Sundays.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-12 text-[10px] sm:text-xs font-mono text-muted-foreground border-b border-border pb-2">
-            {MONTHS.map((m) => (
-              <span key={m} className="text-center">
-                {m}
-              </span>
-            ))}
-          </div>
+      <CockpitSubBar>
+        <span className="text-[11px] text-neutral-400">
+          Amber spans mark weeks when normal hour gaps break between regions.
+        </span>
+        <CockpitTabs<RadarTab>
+          items={[
+            { id: 'timeline', label: 'Mismatch Timeline', count: mismatchWindows.length },
+            { id: 'drift', label: 'Call Drift Simulator', count: driftedWeeks.length },
+            { id: 'transitions', label: 'Switches & Dataset' },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="DST radar view"
+        />
+      </CockpitSubBar>
 
-          <div className="space-y-4">
+      {activeTab === 'timeline' && (
+        <div className="p-4 space-y-4">
+          <div className="space-y-3">
+            <div className="grid grid-cols-12 text-[10px] font-mono text-neutral-500 border-b border-white/10 pb-1.5">
+              {MONTHS.map((m) => (
+                <span key={m} className="text-center">
+                  {m}
+                </span>
+              ))}
+            </div>
             {Array.from(new Set(mismatchWindows.map((w) => w.corridor))).map((corridor) => {
               const items = mismatchWindows.filter((w) => w.corridor === corridor);
               return (
-                <div key={corridor} className="space-y-1.5">
+                <div key={corridor} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold">{corridor}</span>
-                    <span className="text-muted-foreground font-mono">
-                      {items.length} {items.length === 1 ? 'window' : 'windows'}
-                    </span>
+                    <span className="font-medium text-white">{corridor}</span>
+                    <span className="font-mono text-[11px] text-neutral-500">{items.length}w</span>
                   </div>
-                  <div className="relative h-7 w-full rounded bg-neutral-200 dark:bg-neutral-900 border border-border overflow-hidden">
+                  <div className="relative h-5 w-full bg-neutral-900 border border-white/10 overflow-hidden">
                     {items.map((w) => {
                       const left = dayOfYearRatio(w.startDate, year);
                       const right = dayOfYearRatio(w.endDate, year);
@@ -359,7 +377,7 @@ export function DstRadarClient() {
                       return (
                         <div
                           key={w.id}
-                          title={`${w.corridor}: ${w.startDate} to ${w.endDate} — ${w.summary}`}
+                          title={`${w.corridor}: ${w.startDate} to ${w.endDate}`}
                           style={{ left: `${left}%`, width: `${width}%` }}
                           className="absolute top-0 bottom-0 bg-amber-500/80 border-x border-amber-300"
                         />
@@ -371,24 +389,23 @@ export function DstRadarClient() {
             })}
           </div>
 
-          <div className="divide-y divide-border rounded-lg border border-border overflow-hidden mt-4">
+          <div className="divide-y divide-white/10 border border-white/10">
             {mismatchWindows.map((w) => (
               <div
                 key={w.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-card hover:bg-muted/40 transition-colors"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 hover:bg-white/5"
               >
-                <div className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold">{w.corridor}</span>
-                    <span className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-mono text-amber-400">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-white">{w.corridor}</span>
+                    <span className="font-mono text-[11px] text-amber-400">
                       {w.startDate} → {w.endDate}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">{w.summary}</p>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">{w.summary}</p>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
+                <button
+                  type="button"
                   onClick={() =>
                     handleDownloadReminder(
                       w.id,
@@ -397,43 +414,26 @@ export function DstRadarClient() {
                       `${w.summary} Review recurring calendar invites covering ${w.startDate} through ${w.endDate}.`
                     )
                   }
+                  className={COCKPIT_BTN_GHOST}
                 >
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
-                  {downloadedId === w.id ? 'Saved .ics' : 'Remind (.ics)'}
-                </Button>
+                  <Download className="h-3 w-3" />
+                  {downloadedId === w.id ? 'Saved' : 'Remind .ics'}
+                </button>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Recurring Call Drift Simulator (Week-by-Week Shifts) */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      {activeTab === 'drift' && (
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_150px_120px_auto] gap-3 items-end">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-muted-foreground" />
-                Recurring Call Drift Simulator ({year})
-              </CardTitle>
-              <CardDescription>
-                Pick an anchored host city, weekday, and hour to track every week where participant wall-clock times drift.
-              </CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleCopyAlert}>
-              {copiedAlert ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-              {copiedAlert ? 'Copied alert' : 'Copy Slack/Email alert'}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Base Host City</label>
+              <CockpitFieldLabel>Host city</CockpitFieldLabel>
               <select
                 value={anchorId}
                 onChange={(e) => setAnchorId(e.target.value)}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className={COCKPIT_SELECT_CLS}
               >
                 {cities.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -442,12 +442,12 @@ export function DstRadarClient() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Weekday</label>
+            <div>
+              <CockpitFieldLabel>Weekday</CockpitFieldLabel>
               <select
                 value={weekday}
                 onChange={(e) => setWeekday(Number(e.target.value))}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className={COCKPIT_SELECT_CLS}
               >
                 {WEEKDAYS.map((d) => (
                   <option key={d.value} value={d.value}>
@@ -456,98 +456,90 @@ export function DstRadarClient() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Meeting Time ({anchorCity.name})</label>
+            <div>
+              <CockpitFieldLabel>Time</CockpitFieldLabel>
               <input
                 type="time"
                 value={meetingTime}
                 onChange={(e) => setMeetingTime(e.target.value)}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm font-mono"
+                className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
               />
             </div>
+            <button type="button" onClick={handleCopyAlert} className={COCKPIT_BTN_PRIMARY}>
+              {copiedAlert ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedAlert ? 'Copied' : 'Copy Alert'}
+            </button>
           </div>
 
-          <div className="space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground block">Participant Cities (click to toggle)</span>
-            <div className="flex flex-wrap gap-1.5">
-              {['london', 'berlin', 'new-york', 'los-angeles', 'dubai', 'mumbai', 'tokyo', 'sydney'].map((id) => {
-                const city = cities.find((c) => c.id === id);
-                if (!city) return null;
-                const active = peerIds.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() =>
-                      setPeerIds((prev) =>
-                        prev.includes(id)
-                          ? prev.length > 1
-                            ? prev.filter((x) => x !== id)
-                            : prev
-                          : prev.length < 4
-                            ? [...prev, id]
-                            : prev
-                      )
-                    }
-                    className={`border px-2.5 py-1 text-xs transition-colors ${
-                      active
-                        ? 'border-foreground bg-foreground text-background font-semibold'
-                        : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {city.name}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['london', 'berlin', 'new-york', 'los-angeles', 'dubai', 'mumbai', 'tokyo', 'sydney'].map((id) => {
+              const city = cities.find((c) => c.id === id);
+              if (!city) return null;
+              const active = peerIds.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() =>
+                    setPeerIds((prev) =>
+                      prev.includes(id)
+                        ? prev.length > 1
+                          ? prev.filter((x) => x !== id)
+                          : prev
+                        : prev.length < 4
+                        ? [...prev, id]
+                        : prev
+                    )
+                  }
+                  className={active ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}
+                >
+                  {city.name}
+                </button>
+              );
+            })}
           </div>
 
-          {driftedWeeks.length > 0 ? (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+          {driftedWeeks.length > 0 && (
+            <div className="flex items-start gap-2 border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
               <span>
-                <strong>{driftedWeeks.length} drifted week{driftedWeeks.length === 1 ? '' : 's'} detected in {year}.</strong>{' '}
-                Each transition milestone below shows exact participant local times when the gap shifts.
+                <strong>{driftedWeeks.length} drifted week(s)</strong> detected in {year}. Milestones below mark exact shifts.
               </span>
-            </div>
-          ) : (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
-              No drift detected across all 52 weeks of {year}.
             </div>
           )}
 
-          <div className="overflow-x-auto tp-scrollbar rounded-lg border border-border">
-            <table className="w-full min-w-[520px] border-collapse text-left text-xs tabular-nums">
-              <thead className="border-b border-border bg-muted/50 uppercase tracking-wider text-muted-foreground">
+          <div className="overflow-x-auto tp-scrollbar border border-white/10">
+            <table className="w-full min-w-[480px] border-collapse text-left text-xs tabular-nums">
+              <thead className="border-b border-white/10 bg-neutral-900/60 text-[10px] uppercase tracking-wider text-neutral-500">
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Week</th>
-                  <th className="px-4 py-2.5 font-semibold">Date</th>
+                  <th className="px-3.5 py-2 font-medium">Week</th>
+                  <th className="px-3.5 py-2 font-medium">Date</th>
                   {peerCities.map((pc) => (
-                    <th key={pc.id} className="px-4 py-2.5 font-semibold">
+                    <th key={pc.id} className="px-3.5 py-2 font-medium">
                       {pc.name}
                     </th>
                   ))}
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
+                  <th className="px-3.5 py-2 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-white/10">
                 {displayedDriftWeeks.map((row) => (
                   <tr
                     key={row.dateIso}
-                    className={row.driftedCities.length > 0 ? 'bg-amber-500/10' : 'bg-card'}
+                    className={row.driftedCities.length > 0 ? 'bg-amber-500/10' : 'bg-neutral-950'}
                   >
-                    <td className="px-4 py-2.5 font-mono text-muted-foreground">W{row.week}</td>
-                    <td className="px-4 py-2.5 font-mono text-foreground">{row.dateIso}</td>
+                    <td className="px-3.5 py-2 font-mono text-neutral-400">W{row.week}</td>
+                    <td className="px-3.5 py-2 font-mono text-white">{row.dateIso}</td>
                     {peerCities.map((pc) => (
-                      <td key={pc.id} className="px-4 py-2.5 font-mono font-semibold text-foreground">
+                      <td key={pc.id} className="px-3.5 py-2 font-mono font-semibold text-white">
                         {row.localTimes[pc.id]}
                       </td>
                     ))}
-                    <td className="px-4 py-2.5">
+                    <td className="px-3.5 py-2">
                       {row.driftedCities.length > 0 ? (
-                        <span className="font-semibold text-amber-400">Shifted</span>
+                        <span className="text-amber-400 font-semibold">Shifted</span>
                       ) : (
-                        <span className="text-muted-foreground">Baseline</span>
+                        <span className="text-neutral-500">Baseline</span>
                       )}
                     </td>
                   </tr>
@@ -555,98 +547,86 @@ export function DstRadarClient() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Regional Transition Countdowns */}
-      <div className="space-y-3">
-        <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
-          <Globe className="h-5 w-5 text-muted-foreground" />
-          Exact Clock Transitions ({year})
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {zoneCards.map((z) => (
-            <Card key={z.id} className="flex flex-col justify-between">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">{z.label}</CardTitle>
-                <CardDescription className="font-mono text-xs">{z.timezone}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                {z.next ? (
-                  <div className="rounded-md border border-border bg-muted/40 p-2.5 flex items-center justify-between gap-2">
+      {activeTab === 'transitions' && (
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-white/10 border border-white/10">
+            {zoneCards.map((z) => (
+              <div key={z.id} className="bg-neutral-950 p-3.5 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-muted-foreground">Next switch</div>
-                      <div className="font-semibold font-mono text-sm">{z.next.dateIso}</div>
+                      <p className="text-xs font-semibold text-white">{z.label}</p>
+                      <p className="font-mono text-[10px] text-neutral-500">{z.timezone}</p>
                     </div>
-                    <span className="rounded bg-foreground text-background px-2 py-0.5 font-mono text-[11px] font-bold">
-                      {z.daysUntil === 0 ? 'Today' : `In ${z.daysUntil}d`}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="rounded-md border border-border bg-muted/40 p-2.5 text-muted-foreground">
-                    No remaining transitions in {year}.
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  {z.transitions.map((t) => (
-                    <div key={t.dateIso} className="flex items-center justify-between gap-2">
-                      <span className="text-muted-foreground">{t.direction}</span>
-                      <span className="font-mono">
-                        {t.dateIso} ({t.fromOffsetStr.replace(':00', '')}→{t.toOffsetStr.replace(':00', '')})
+                    {z.next && (
+                      <span className="font-mono text-[11px] font-semibold text-white whitespace-nowrap">
+                        {z.daysUntil === 0 ? 'Today' : `${z.daysUntil}d`}
                       </span>
-                    </div>
-                  ))}
-                  {z.transitions.length === 0 && (
-                    <div className="text-muted-foreground">No DST observed in {year}.</div>
-                  )}
+                    )}
+                  </div>
+                  <div className="mt-2.5 space-y-1 text-[11px]">
+                    {z.transitions.map((t) => (
+                      <div key={t.dateIso} className="flex items-center justify-between gap-2">
+                        <span className="text-neutral-400">{t.direction}</span>
+                        <span className="font-mono text-neutral-200 tabular-nums">
+                          {t.dateIso} ({t.fromOffsetStr.replace(':00', '')}→{t.toOffsetStr.replace(':00', '')})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-
                 {z.transitions[0] && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full h-8 text-xs border border-border"
+                  <button
+                    type="button"
                     onClick={() =>
                       handleDownloadReminder(
                         `zone-${z.id}-${z.transitions[0].dateIso}`,
                         `Clock Change: ${z.label}`,
                         z.transitions[0].dateIso,
-                        `${z.label} shifts ${z.transitions[0].direction} on ${z.transitions[0].dateIso} (${z.transitions[0].fromOffsetStr} to ${z.transitions[0].toOffsetStr}).`
+                        `${z.label} shifts ${z.transitions[0].direction} on ${z.transitions[0].dateIso}.`
                       )
                     }
+                    className={`${COCKPIT_BTN_GHOST} w-full`}
                   >
-                    <Download className="mr-1.5 h-3 w-3" />
-                    {downloadedId === `zone-${z.id}-${z.transitions[0].dateIso}`
-                      ? 'Downloaded!'
-                      : 'Add Switch Reminder (.ics)'}
-                  </Button>
+                    <Download className="h-3 w-3" />
+                    {downloadedId === `zone-${z.id}-${z.transitions[0].dateIso}` ? 'Saved .ics' : 'Reminder .ics'}
+                  </button>
                 )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
+              </div>
+            ))}
+          </div>
 
-      {/* 2027-2028 Open Research Dataset (CSV & JSON) */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">2027–2028 Global DST Mismatch Dataset</CardTitle>
-          <CardDescription>
-            Downloadable reference dataset for HR teams, operations leads, journalists, and automated scheduling workflows.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" size="sm" onClick={downloadDatasetCsv}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
-            Download CSV (2027–2028)
-          </Button>
-          <Button variant="outline" size="sm" onClick={downloadDatasetJson}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
-            Download JSON (2027–2028)
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-white/10 bg-neutral-900/50 px-4 py-3">
+            <div>
+              <p className="text-xs font-semibold text-white">2027–2028 Global DST Mismatch Dataset</p>
+              <p className="text-[11px] text-neutral-400">Open dataset for HR leads, journalists, and schedulers.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={downloadDatasetCsv} className={COCKPIT_BTN_GHOST}>
+                <Download className="h-3.5 w-3.5" />
+                CSV
+              </button>
+              <button type="button" onClick={downloadDatasetJson} className={COCKPIT_BTN_GHOST}>
+                <Download className="h-3.5 w-3.5" />
+                JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <CockpitFooterBar
+        left={<span>IANA runtime transition data covering 2026–2028.</span>}
+        right={
+          <button type="button" onClick={downloadDatasetCsv} className={COCKPIT_BTN_GHOST}>
+            <Download className="h-3.5 w-3.5" />
+            2027–28 CSV
+          </button>
+        }
+      />
+    </CockpitFrame>
   );
 }

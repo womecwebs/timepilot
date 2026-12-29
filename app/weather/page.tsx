@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CloudSun } from 'lucide-react';
+import { CloudSun, X } from 'lucide-react';
 import { CitySearch } from '@/components/city-search';
 import { WeatherCard } from '@/components/weather-card';
 import { FocusToolShell } from '@/components/focus-tool-shell';
@@ -16,6 +16,12 @@ import { getSunriseSunset } from '@/lib/timezone-utils';
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { canonicalUrl } from '@/lib/seo-config';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitFooterBar,
+} from '@/components/tool-cockpit';
 
 function parseClockMinutes(clock: string): number | null {
   const m = clock.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
@@ -104,16 +110,28 @@ export default function WeatherPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="weather" />}
       >
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-center">
+        <CockpitFrame>
+          <CockpitHeader
+            title="Weather & Daylight Compare"
+            meta={
+              compareCity
+                ? `${city.name} vs ${compareCity.name}`
+                : `${city.name} · 7-day coordinate forecast`
+            }
+            actions={<SaveToDashboardLink href="/dashboard/clocks" label="Save" className="h-9" />}
+          />
+
+          <CockpitSubBar className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <CitySearch
-              placeholder="Primary city..."
+              variant="cockpit"
+              placeholder={`Primary city (${city.name})...`}
               redirectOnClick={false}
               onSelect={setCity}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <CitySearch
-                placeholder="Compare 2nd city (optional)..."
+                variant="cockpit"
+                placeholder={compareCity ? `Comparing ${compareCity.name}...` : 'Compare 2nd city (optional)...'}
                 redirectOnClick={false}
                 onSelect={setCompareCity}
                 className="flex-1"
@@ -122,53 +140,62 @@ export default function WeatherPage() {
                 <button
                   type="button"
                   onClick={() => setCompareCity(null)}
-                  className="border border-border px-2.5 h-10 text-xs text-muted-foreground hover:text-foreground"
+                  aria-label="Clear comparison city"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-white/15 bg-neutral-900 text-neutral-400 hover:border-white/40 hover:text-white"
                 >
-                  Clear
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
-            <SaveToDashboardLink href="/dashboard/weather" label="Save" />
-          </div>
+          </CockpitSubBar>
 
-          {daylightDelta && daylightDelta.primary !== null && (
-            <div className="border border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-              <span>
-                Daylight today — <strong className="text-foreground">{city.name}:</strong> {fmtDur(daylightDelta.primary)}
-                {compareCity && daylightDelta.compare !== null && (
-                  <>
-                    {' '}· <strong className="text-foreground">{compareCity.name}:</strong> {fmtDur(daylightDelta.compare)}
-                  </>
-                )}
-              </span>
-              {compareCity && daylightDelta.diff !== null && (
-                <span className="font-mono text-foreground">
-                  {city.name} has {fmtDur(Math.abs(daylightDelta.diff))} {daylightDelta.diff >= 0 ? 'more' : 'less'} daylight
-                </span>
+          <div className="p-4">
+            <div className={compareCity ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : ''}>
+              <WeatherCard
+                variant="cockpit"
+                city={city.name}
+                citySlug={city.citySlug}
+                latitude={city.latitude}
+                longitude={city.longitude}
+                timezone={city.timezone}
+                detailed={!compareCity}
+              />
+              {compareCity && (
+                <WeatherCard
+                  variant="cockpit"
+                  city={compareCity.name}
+                  citySlug={compareCity.citySlug}
+                  latitude={compareCity.latitude}
+                  longitude={compareCity.longitude}
+                  timezone={compareCity.timezone}
+                />
               )}
             </div>
-          )}
-
-          <div className={compareCity ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : ''}>
-            <WeatherCard
-              city={city.name}
-              citySlug={city.citySlug}
-              latitude={city.latitude}
-              longitude={city.longitude}
-              timezone={city.timezone}
-              detailed={!compareCity}
-            />
-            {compareCity && (
-              <WeatherCard
-                city={compareCity.name}
-                citySlug={compareCity.citySlug}
-                latitude={compareCity.latitude}
-                longitude={compareCity.longitude}
-                timezone={compareCity.timezone}
-              />
-            )}
           </div>
-        </div>
+
+          <CockpitFooterBar
+            left={
+              daylightDelta && daylightDelta.primary !== null ? (
+                <span className="font-mono text-[11px] tabular-nums">
+                  Daylight: {city.name} {fmtDur(daylightDelta.primary)}
+                  {compareCity && daylightDelta.compare !== null && (
+                    <> · {compareCity.name} {fmtDur(daylightDelta.compare)}</>
+                  )}
+                </span>
+              ) : (
+                <span>Open-Meteo coordinate model</span>
+              )
+            }
+            right={
+              compareCity && daylightDelta && daylightDelta.diff !== null ? (
+                <span className="font-mono text-[11px] text-white tabular-nums">
+                  {city.name} has {fmtDur(Math.abs(daylightDelta.diff))}{' '}
+                  {daylightDelta.diff >= 0 ? 'more' : 'less'} daylight
+                </span>
+              ) : undefined
+            }
+          />
+        </CockpitFrame>
       </FocusToolShell>
     </main>
   );

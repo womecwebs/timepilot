@@ -1,15 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { countryInfo } from '@/lib/country-info';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import {
   ArrowRight,
   CalendarDays,
   Check,
-  CheckCircle2,
   Copy,
   Download,
   Info,
@@ -17,6 +12,21 @@ import {
   Plus,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { countryInfo } from '@/lib/country-info';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import {
+  COCKPIT_BTN_GHOST,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_SELECT_CLS,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+} from '@/components/tool-cockpit';
 
 interface HolidayItem {
   date: string;
@@ -24,6 +34,8 @@ interface HolidayItem {
   localName: string;
   global: boolean;
 }
+
+type BizTab = 'calendar' | 'holidays' | 'clause';
 
 const COUNTRY_NAMES = Object.keys(countryInfo).sort();
 
@@ -71,6 +83,7 @@ export function BusinessDaysClient() {
   const [secondaryCountry, setSecondaryCountry] = useState<string>('United Kingdom');
   const [hoursPerDay, setHoursPerDay] = useState<number>(8);
   const [copiedClause, setCopiedClause] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<BizTab>('calendar');
 
   const [holidayCache, setHolidayCache] = useState<Record<string, HolidayItem[]>>({});
   const [loading, setLoading] = useState<boolean>(false);
@@ -78,10 +91,8 @@ export function BusinessDaysClient() {
 
   useEffect(() => {
     const today = new Date();
-    const startIso = today.toISOString().slice(0, 10);
-    const plus30 = new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
-    setStartDate(startIso);
-    setEndDate(plus30);
+    setStartDate(today.toISOString().slice(0, 10));
+    setEndDate(new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10));
   }, []);
 
   const neededKeys = useMemo(() => {
@@ -138,7 +149,7 @@ export function BusinessDaysClient() {
       setHolidayCache((prev) => ({ ...prev, ...next }));
       if (hadFailure) {
         setFetchWarning(
-          'Live holiday feed temporarily unavailable for one or more years — showing weekend-adjusted business days.'
+          'Live holiday feed temporarily unavailable — showing weekend-adjusted business days.'
         );
       }
       setLoading(false);
@@ -187,9 +198,9 @@ export function BusinessDaysClient() {
       const cur = new Date(lo + i * 86_400_000);
       const iso = formatUtcDate(cur);
       const dow = cur.getUTCDay();
-
       const isWknd1 = primaryWeekend.includes(dow);
       const isWknd2 = compareEnabled && secondaryWeekend.includes(dow);
+
       if (isWknd1 || isWknd2) {
         weekendDays += 1;
         if (i < 42) calendarCells.push({ date: iso, kind: 'weekend', title: `${iso} (Weekend)` });
@@ -320,264 +331,284 @@ export function BusinessDaysClient() {
   };
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <CalendarDays className="h-5 w-5 text-muted-foreground" />
-                Working Days Calculator
-              </CardTitle>
-              <CardDescription>
-                Accounts for local weekends (Mon–Fri or Sun–Thu) and live public holidays across 42 countries.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-md border border-border overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setMode('between')}
-                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    mode === 'between' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
-                  }`}
-                >
-                  Between Dates
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('add')}
-                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    mode === 'add' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
-                  }`}
-                >
-                  Add / Subtract Days
-                </button>
-              </div>
-              <SaveToDashboardLink href="/dashboard/business-days" />
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-6">
-          {/* SLA Deadline Quick Chips */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              SLA Presets:
-            </span>
-            {[15, 30, 60, 90].map((d) => (
+    <CockpitFrame>
+      <CockpitHeader
+        title={
+          <>
+            <CalendarDays className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+            <span>Business Days Calculator</span>
+          </>
+        }
+        meta={loading ? 'Refreshing public holidays...' : `Local weekends & holidays across 42 countries`}
+        actions={
+          <>
+            <div className="inline-flex border border-white/15 bg-neutral-950 p-0.5 text-[11px]">
               <button
-                key={d}
                 type="button"
-                onClick={() => applySla(d)}
-                className="border border-border bg-muted/40 px-2.5 py-1 text-xs font-mono font-medium text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+                onClick={() => setMode('between')}
+                className={`px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  mode === 'between' ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'
+                }`}
               >
-                Net {d}
+                Between Dates
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setMode('add')}
+                className={`px-2.5 py-1 transition-colors whitespace-nowrap ${
+                  mode === 'add' ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                Add / Subtract
+              </button>
+            </div>
+            <SaveToDashboardLink href="/dashboard/business-days" label="Dashboard" />
+          </>
+        }
+      />
+
+      <CockpitSubBar>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-wider text-neutral-500 mr-1">SLA</span>
+          {[15, 30, 60, 90].map((d) => (
+            <button key={d} type="button" onClick={() => applySla(d)} className={COCKPIT_CHIP_CLS}>
+              Net {d}
+            </button>
+          ))}
+        </div>
+
+        <CockpitTabs<BizTab>
+          items={[
+            { id: 'calendar', label: 'Calendar Grid' },
+            { id: 'holidays', label: 'Excluded Holidays', count: activeHolidays.length },
+            { id: 'clause', label: 'Contract Clause' },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Business days view"
+        />
+      </CockpitSubBar>
+
+      {/* Compact Controls */}
+      <div className="border-b border-white/10 bg-neutral-950 p-4 space-y-3">
+        {mode === 'between' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <CockpitFieldLabel htmlFor="bd-start">Start date</CockpitFieldLabel>
+              <input
+                id="bd-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+              />
+            </div>
+            <div>
+              <CockpitFieldLabel htmlFor="bd-end">End date</CockpitFieldLabel>
+              <input
+                id="bd-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+              />
+            </div>
+            <div>
+              <CockpitFieldLabel htmlFor="bd-country-1">Primary country</CockpitFieldLabel>
+              <select
+                id="bd-country-1"
+                value={primaryCountry}
+                onChange={(e) => setPrimaryCountry(e.target.value)}
+                className={COCKPIT_SELECT_CLS}
+              >
+                {COUNTRY_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label className="flex h-9 items-center gap-2 border border-white/15 bg-neutral-900 px-3 text-xs text-neutral-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={compareEnabled}
+                onChange={(e) => setCompareEnabled(e.target.checked)}
+                className="accent-white"
+              />
+              <span className="truncate">Intersect 2nd country</span>
+            </label>
           </div>
-
-          {mode === 'between' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="bd-start" className="text-xs font-medium text-muted-foreground">
-                  Start Date (Inclusive)
-                </label>
-                <input
-                  id="bd-start"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="bd-end" className="text-xs font-medium text-muted-foreground">
-                  End Date (Inclusive)
-                </label>
-                <input
-                  id="bd-end"
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                />
-              </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[150px_140px_100px_minmax(0,1fr)_auto] gap-3 items-end">
+            <div>
+              <CockpitFieldLabel htmlFor="bd-base">Start date</CockpitFieldLabel>
+              <input
+                id="bd-base"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+              />
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="bd-base" className="text-xs font-medium text-muted-foreground">
-                  Starting Date
-                </label>
-                <input
-                  id="bd-base"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground block">Operation</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant={direction === 'add' ? 'default' : 'outline'}
-                    onClick={() => setDirection('add')}
-                    className="h-10 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5 mr-1" />
-                    Add
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={direction === 'sub' ? 'default' : 'outline'}
-                    onClick={() => setDirection('sub')}
-                    className="h-10 text-xs"
-                  >
-                    <Minus className="h-3.5 w-3.5 mr-1" />
-                    Subtract
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="bd-count" className="text-xs font-medium text-muted-foreground">
-                  Business Days (1–365)
-                </label>
-                <input
-                  id="bd-count"
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={addCount}
-                  onChange={(e) => setAddCount(parseInt(e.target.value, 10) || 1)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm font-mono"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Country Selectors */}
-          <div className="space-y-4 border-t border-border pt-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-              <div className="space-y-1.5">
-                <label htmlFor="bd-country-1" className="text-xs font-medium text-muted-foreground">
-                  Primary Country
-                </label>
-                <select
-                  id="bd-country-1"
-                  value={primaryCountry}
-                  onChange={(e) => setPrimaryCountry(e.target.value)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+            <div>
+              <CockpitFieldLabel>Operation</CockpitFieldLabel>
+              <div className="grid grid-cols-2 border border-white/15 bg-neutral-950 p-0.5 h-9">
+                <button
+                  type="button"
+                  onClick={() => setDirection('add')}
+                  className={`flex items-center justify-center gap-1 text-[11px] transition-colors ${
+                    direction === 'add' ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'
+                  }`}
                 >
-                  {COUNTRY_NAMES.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="flex items-center gap-2.5 h-10 px-3 rounded-md border border-border bg-muted/40 text-xs cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={compareEnabled}
-                  onChange={(e) => setCompareEnabled(e.target.checked)}
-                  className="rounded border-input accent-foreground"
-                />
-                <span>Intersect with a second country (both offices open)</span>
-              </label>
-            </div>
-
-            {compareEnabled && (
-              <div className="space-y-1.5 max-w-sm">
-                <label htmlFor="bd-country-2" className="text-xs font-medium text-muted-foreground">
-                  Second Country (Cross-Border Team)
-                </label>
-                <select
-                  id="bd-country-2"
-                  value={secondaryCountry}
-                  onChange={(e) => setSecondaryCountry(e.target.value)}
-                  className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                  <Plus className="h-3 w-3" /> Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirection('sub')}
+                  className={`flex items-center justify-center gap-1 text-[11px] transition-colors ${
+                    direction === 'sub' ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'
+                  }`}
                 >
-                  {COUNTRY_NAMES.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                  <Minus className="h-3 w-3" /> Sub
+                </button>
               </div>
-            )}
+            </div>
+            <div>
+              <CockpitFieldLabel htmlFor="bd-count">Days</CockpitFieldLabel>
+              <input
+                id="bd-count"
+                type="number"
+                min={1}
+                max={365}
+                value={addCount}
+                onChange={(e) => setAddCount(parseInt(e.target.value, 10) || 1)}
+                className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+              />
+            </div>
+            <div>
+              <CockpitFieldLabel htmlFor="bd-country-1">Primary country</CockpitFieldLabel>
+              <select
+                id="bd-country-1"
+                value={primaryCountry}
+                onChange={(e) => setPrimaryCountry(e.target.value)}
+                className={COCKPIT_SELECT_CLS}
+              >
+                {COUNTRY_NAMES.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label className="flex h-9 items-center gap-2 border border-white/15 bg-neutral-900 px-3 text-xs text-neutral-300 cursor-pointer select-none whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={compareEnabled}
+                onChange={(e) => setCompareEnabled(e.target.checked)}
+                className="accent-white"
+              />
+              <span>2nd country</span>
+            </label>
           </div>
+        )}
 
-          {(primaryNote?.includes('some agencies') || primaryNote === 'Varies by local policy') && (
-            <div className="rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground flex items-start gap-2">
-              <Info className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                Note: <strong>{primaryCountry}</strong> weekend policy lists &ldquo;{primaryNote}&rdquo;.
-                Standard Saturday–Sunday weekend is applied here; verify local public-sector hours before finalizing deadlines.
-              </span>
+        {compareEnabled && (
+          <div className="max-w-xs">
+            <CockpitFieldLabel htmlFor="bd-country-2">Second country</CockpitFieldLabel>
+            <select
+              id="bd-country-2"
+              value={secondaryCountry}
+              onChange={(e) => setSecondaryCountry(e.target.value)}
+              className={COCKPIT_SELECT_CLS}
+            >
+              {COUNTRY_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {(primaryNote?.includes('some agencies') || primaryNote === 'Varies by local policy') && (
+          <div className="flex items-start gap-2 border border-white/10 bg-neutral-900/50 px-3 py-2 text-[11px] text-neutral-400">
+            <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <span>
+              {primaryCountry} lists &ldquo;{primaryNote}&rdquo;. Standard Sat–Sun weekend applied here.
+            </span>
+          </div>
+        )}
+
+        {fetchWarning && (
+          <div className="border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            {fetchWarning}
+          </div>
+        )}
+      </div>
+
+      {/* Unified KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border-b border-white/10">
+        {mode === 'between' && betweenResult ? (
+          <>
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Business days</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-white">{betweenResult.businessDays}</p>
             </div>
-          )}
-
-          {fetchWarning && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-300">
-              {fetchWarning}
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Calendar days</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-neutral-200">{betweenResult.totalCalendarDays}</p>
             </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Output Summary + Billable Hours */}
-      {mode === 'between' && betweenResult && (
-        <Card className="border-neutral-300 dark:border-neutral-700">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between gap-2 text-lg">
-              <span>Working Day Breakdown</span>
-              {loading && (
-                <span className="text-xs font-normal text-muted-foreground">
-                  Refreshing holidays…
-                </span>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-lg border border-foreground/30 bg-foreground/5 p-4 text-center">
-                <div className="text-3xl font-bold font-mono">{betweenResult.businessDays}</div>
-                <div className="text-xs text-muted-foreground mt-1">Business Days</div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
-                <div className="text-2xl font-bold font-mono">{betweenResult.totalCalendarDays}</div>
-                <div className="text-xs text-muted-foreground mt-1">Calendar Days</div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
-                <div className="text-2xl font-bold font-mono">{betweenResult.weekendDays}</div>
-                <div className="text-xs text-muted-foreground mt-1">Weekend Days</div>
-              </div>
-              <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
-                <div className="text-2xl font-bold font-mono">
-                  {betweenResult.excludedHolidays.length}
-                </div>
-                <div className="text-xs text-muted-foreground mt-1">Holidays Excluded</div>
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Billable ({hoursPerDay}h)</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-400">{activeBusinessDays * hoursPerDay}h</p>
+            </div>
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Excluded</p>
+              <p className="mt-1 font-mono text-xs text-neutral-300 tabular-nums">
+                {betweenResult.weekendDays}w · {betweenResult.excludedHolidays.length}h
+              </p>
+            </div>
+          </>
+        ) : addResult ? (
+          <>
+            <div className="bg-neutral-950 px-4 py-3 col-span-2">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Target business date</p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                <span className="font-mono text-xl font-bold tabular-nums text-white">{addResult.resultIso}</span>
+                <span className="text-xs text-neutral-400">{formatReadable(addResult.resultIso)}</span>
               </div>
             </div>
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Billable ({hoursPerDay}h)</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-400">{activeBusinessDays * hoursPerDay}h</p>
+            </div>
+            <div className="bg-neutral-950 px-4 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-neutral-500">Skipped</p>
+              <p className="mt-1 font-mono text-xs text-neutral-300 tabular-nums">
+                {addResult.weekendSkipped}w · {addResult.excludedHolidays.length}h
+              </p>
+            </div>
+          </>
+        ) : null}
+      </div>
 
-            {/* Mini Visual Calendar Breakdown Grid (first 42 days) */}
-            {betweenResult.calendarCells.length > 0 && (
-              <div className="space-y-2 border-t border-border pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                  <span>Visual breakdown (first {betweenResult.calendarCells.length} days)</span>
+      {/* Tab Body */}
+      <div className="p-4">
+        {activeTab === 'calendar' && (
+          <div className="space-y-3">
+            {mode === 'between' && betweenResult && betweenResult.calendarCells.length > 0 ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400">
+                  <span>First {betweenResult.calendarCells.length} days</span>
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 bg-emerald-500/70 inline-block" /> Workday
+                      <span className="h-2 w-2 bg-emerald-500/70" /> Workday
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 bg-neutral-500/40 inline-block" /> Weekend
+                      <span className="h-2 w-2 bg-neutral-700" /> Weekend
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 bg-amber-500/80 inline-block" /> Holiday
+                      <span className="h-2 w-2 bg-amber-500/80" /> Holiday
                     </span>
                   </div>
                 </div>
@@ -588,125 +619,99 @@ export function BusinessDaysClient() {
                       title={cell.title}
                       className={`h-7 flex items-center justify-center font-mono text-[10px] border ${
                         cell.kind === 'work'
-                          ? 'border-emerald-500/40 bg-emerald-500/20 text-foreground'
+                          ? 'border-emerald-500/30 bg-emerald-500/20 text-white'
                           : cell.kind === 'holiday'
-                            ? 'border-amber-500/50 bg-amber-500/30 text-amber-200 font-bold'
-                            : 'border-border bg-muted/40 text-muted-foreground'
+                          ? 'border-amber-500/50 bg-amber-500/30 text-amber-200 font-bold'
+                          : 'border-white/10 bg-neutral-900 text-neutral-500'
                       }`}
                     >
                       {cell.date.slice(8)}
                     </div>
                   ))}
                 </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300 border border-white/10 bg-neutral-900/50 p-4">
+                <span className="font-mono text-white">{startDate}</span>
+                <ArrowRight className="h-3.5 w-3.5 text-neutral-500" />
+                <span>{direction === 'add' ? '+' : '−'}{addCount} working days</span>
+                <ArrowRight className="h-3.5 w-3.5 text-neutral-500" />
+                <span className="font-mono font-semibold text-white">{addResult?.resultIso}</span>
               </div>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {mode === 'add' && addResult && (
-        <Card className="border-neutral-300 dark:border-neutral-700">
-          <CardHeader>
-            <CardTitle className="text-lg">Target Business Date</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-lg border border-foreground/30 bg-foreground/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <span className="font-mono">{startDate}</span>
-                <ArrowRight className="h-4 w-4" />
-                <span>
-                  {direction === 'add' ? '+' : '−'}
-                  {addResult.counted} working days
-                </span>
-              </div>
-              <div className="sm:text-right">
-                <div className="text-2xl font-bold font-mono">{addResult.resultIso}</div>
-                <div className="text-xs text-muted-foreground">{formatReadable(addResult.resultIso)}</div>
-              </div>
-            </div>
-            <div className="text-xs text-muted-foreground flex flex-wrap gap-4">
-              <span>Weekends skipped: <strong className="text-foreground">{addResult.weekendSkipped}</strong></span>
-              <span>Public holidays skipped: <strong className="text-foreground">{addResult.excludedHolidays.length}</strong></span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Billable Hours Summary + Contract Clause + CSV */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Billable Hours &amp; Contract Clause</CardTitle>
-              <CardDescription className="text-xs">
-                {activeBusinessDays} business days × {hoursPerDay}h/day ={' '}
-                <strong className="font-mono text-foreground">{activeBusinessDays * hoursPerDay} billable hours</strong>
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-1 border border-border bg-background p-0.5 text-xs">
-              {[6, 7, 7.5, 8].map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  onClick={() => setHoursPerDay(h)}
-                  className={`px-2 py-1 font-mono transition-colors ${
-                    hoursPerDay === h
-                      ? 'bg-foreground text-background font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {h}h
-                </button>
-              ))}
-            </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
-            {contractClause}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={handleCopyClause}>
-              {copiedClause ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-              {copiedClause ? 'Copied clause' : 'Copy contract clause'}
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleDownloadCsv} disabled={activeHolidays.length === 0}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              Download excluded-dates CSV
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        )}
 
-      {/* Excluded Holiday List */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            Excluded Public Holidays ({activeHolidays.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {activeHolidays.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No weekday public holidays fall inside this selected window for{' '}
-              {compareEnabled ? `${primaryCountry} or ${secondaryCountry}` : primaryCountry}.
+        {activeTab === 'holidays' && (
+          <div className="space-y-3">
+            {activeHolidays.length === 0 ? (
+              <p className="text-xs text-neutral-400">
+                No weekday public holidays fall inside this window for{' '}
+                {compareEnabled ? `${primaryCountry} or ${secondaryCountry}` : primaryCountry}.
+              </p>
+            ) : (
+              <ul className="divide-y divide-white/10 border border-white/10 text-xs">
+                {activeHolidays.map((h) => (
+                  <li key={`${h.date}-${h.label}`} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+                    <span className="font-mono font-semibold text-white tabular-nums">{h.date}</span>
+                    <span className="text-neutral-300">{h.label}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'clause' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-neutral-400">Hours per day</span>
+              <div className="inline-flex border border-white/15 bg-neutral-950 p-0.5 text-[11px]">
+                {[6, 7, 7.5, 8].map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setHoursPerDay(h)}
+                    className={`px-2 py-1 font-mono ${
+                      hoursPerDay === h ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {h}h
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="border border-white/10 bg-neutral-900 p-3.5 text-xs leading-relaxed text-neutral-200">
+              {contractClause}
             </p>
-          ) : (
-            <ul className="divide-y divide-border rounded-md border border-border overflow-hidden text-xs">
-              {activeHolidays.map((h) => (
-                <li
-                  key={`${h.date}-${h.label}`}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-card"
-                >
-                  <span className="font-mono font-semibold">{h.date}</span>
-                  <span className="text-muted-foreground">{h.label}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          </div>
+        )}
+      </div>
+
+      <CockpitFooterBar
+        left={
+          <span className="font-mono text-[11px] tabular-nums">
+            {activeBusinessDays}d × {hoursPerDay}h = {activeBusinessDays * hoursPerDay}h billable
+          </span>
+        }
+        right={
+          <>
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              disabled={activeHolidays.length === 0}
+              className={COCKPIT_BTN_GHOST}
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </button>
+            <button type="button" onClick={handleCopyClause} className={COCKPIT_BTN_PRIMARY}>
+              {copiedClause ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedClause ? 'Copied' : 'Copy Clause'}
+            </button>
+          </>
+        }
+      />
+    </CockpitFrame>
   );
 }

@@ -13,7 +13,7 @@ export function SaveToDashboardLink({
   return (
     <Link
       href={href}
-      className={`inline-flex items-center gap-1 border border-border bg-transparent px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-none border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-white/40 hover:bg-white/10 hover:text-white whitespace-nowrap shrink-0 ${className}`}
     >
       <span>{label}</span>
       <ArrowRight className="h-3 w-3" />

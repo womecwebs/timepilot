@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { SchedulingWorkbench } from '@/components/scheduling-workbench';
 import { SchedulingSidebar } from '@/components/scheduling-sidebar';
-import { ToolSpecialistPanel } from '@/components/tool-specialist-panel';
+import { UnifiedToolCockpit } from '@/components/unified-tool-cockpit';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100 } from '@/components/ad-units';
@@ -167,10 +166,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           }
           relatedTools={<DarkRelatedToolsGrid currentSlug={slug} />}
         >
-          <div className="space-y-6">
-            <ToolSpecialistPanel purpose={tool.purpose} />
-            <SchedulingWorkbench purpose={tool.purpose} />
-          </div>
+          <UnifiedToolCockpit purpose={tool.purpose} title={tool.title} />
         </FocusToolShell>
       </main>
     </>

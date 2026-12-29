@@ -109,7 +109,7 @@ export function AdLeaderboard728x90({
   return (
     <div
       className={`mx-auto w-full max-w-[728px] ${className}`}
-      aria-label="Partner travel offer"
+      aria-label="Travel booking offer"
     >
       <div
         className="tp-ad-glass group flex h-[90px] w-full items-stretch"
@@ -137,8 +137,6 @@ export function AdLeaderboard728x90({
               <span>{offer.eyebrow}</span>
               <span aria-hidden="true">·</span>
               <span>{offer.partnerName}</span>
-              <span aria-hidden="true">·</span>
-              <span>Ad</span>
             </div>
             <p className="truncate text-sm sm:text-base font-bold tracking-tight text-white mt-0.5">
               {copy.title}
@@ -214,7 +212,7 @@ export function AdBanner728x150({
   return (
     <div
       className={`mx-auto w-full max-w-[728px] ${className}`}
-      aria-label="Featured partner banner"
+      aria-label="Travel booking banner"
     >
       <div
         className="tp-ad-glass group relative flex min-h-[150px] w-full flex-col sm:flex-row items-stretch"
@@ -237,16 +235,11 @@ export function AdBanner728x150({
           className="relative flex flex-1 flex-col justify-between gap-3 p-4 sm:p-5 min-w-0 animate-tp-offer-in"
         >
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-400">
-                <OfferIcon category={offer.category} className="h-3.5 w-3.5 text-white" />
-                <span>{offer.eyebrow}</span>
-                <span aria-hidden="true">·</span>
-                <span>{offer.partnerName}</span>
-              </div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500">
-                Partner link
-              </span>
+            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-400">
+              <OfferIcon category={offer.category} className="h-3.5 w-3.5 text-white" />
+              <span>{offer.eyebrow}</span>
+              <span aria-hidden="true">·</span>
+              <span>{offer.partnerName}</span>
             </div>
             <h3 className="mt-1.5 text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
               {offer.title}
@@ -321,7 +314,7 @@ export function AdBanner320x100({
   return (
     <div
       className={`mx-auto w-full max-w-[320px] ${className}`}
-      aria-label="Compact partner banner"
+      aria-label="Compact travel banner"
     >
       <div
         className="tp-ad-glass group relative flex h-[100px] w-full items-stretch"
@@ -344,7 +337,7 @@ export function AdBanner320x100({
             <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-neutral-400">
               <span>{offer.eyebrow}</span>
               <span aria-hidden="true">·</span>
-              <span>Ad</span>
+              <span>{offer.partnerName}</span>
             </div>
             <p className="text-sm font-bold leading-tight text-white line-clamp-2 mt-0.5">
               {offer.title}
@@ -406,7 +399,7 @@ export function AdRectangle300x250({
   return (
     <div
       className={`mx-auto w-full max-w-[300px] ${className}`}
-      aria-label="Partner offer card"
+      aria-label="Travel offer card"
     >
       <div
         className="tp-ad-glass group relative flex h-[250px] w-full flex-col justify-between p-5"
@@ -427,12 +420,9 @@ export function AdRectangle300x250({
 
         <div key={`body-300x250-${offer.id}`} className="relative flex h-full flex-col justify-between animate-tp-offer-in">
           <div>
-            <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-neutral-300">
-              <span className="flex items-center gap-1.5">
-                <OfferIcon category={offer.category} className="h-3.5 w-3.5 text-white" />
-                {offer.eyebrow}
-              </span>
-              <span className="text-neutral-400">Partner</span>
+            <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-neutral-300">
+              <OfferIcon category={offer.category} className="h-3.5 w-3.5 text-white" />
+              <span>{offer.eyebrow}</span>
             </div>
             <h3 className="mt-3 text-xl font-bold leading-tight tracking-tight text-white">
               {copy.title}
@@ -496,7 +486,7 @@ export function AdSkyscraper300x600({
   return (
     <aside
       className={`mx-auto w-full max-w-[300px] ${className}`}
-      aria-label={cityName ? `Travel deals for ${cityName}` : 'Partner travel spotlight'}
+      aria-label={cityName ? `Travel deals for ${cityName}` : 'Travel booking spotlight'}
     >
       <div
         className="tp-ad-glass group relative flex h-[600px] w-full flex-col"
@@ -508,14 +498,9 @@ export function AdSkyscraper300x600({
           className="relative flex flex-1 flex-col justify-between bg-neutral-950/90 p-6 backdrop-blur-md animate-tp-offer-in"
         >
           <div>
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10">
-              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-neutral-300">
-                <OfferIcon category={offer.category} className="h-4 w-4 text-white" />
-                <span>{offer.partnerName}</span>
-              </div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500">
-                Ad
-              </span>
+            <div className="flex items-center gap-2 pb-4 border-b border-white/10 text-xs font-medium uppercase tracking-widest text-neutral-300">
+              <OfferIcon category={offer.category} className="h-4 w-4 text-white" />
+              <span>{offer.partnerName}</span>
             </div>
 
             <div className="mt-6">
@@ -592,9 +577,6 @@ export function AdSkyscraper300x600({
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-b from-neutral-950/60 via-transparent to-black/70"
           />
-          <p className="absolute bottom-3 left-4 right-4 text-[10px] text-neutral-300">
-            Affiliate link — no extra cost to you.
-          </p>
         </div>
 
         <ProgressBar resetKey={`300x600-${activeIndex}`} isPaused={isPaused} />
@@ -635,9 +617,8 @@ export function AdSquareCard({
       />
 
       <div className="absolute inset-0 flex flex-col justify-between p-6">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-neutral-300">
+        <div className="flex items-center text-[11px] uppercase tracking-[0.2em] text-neutral-300">
           <span>{offer.eyebrow}</span>
-          <span className="text-neutral-400">Partner</span>
         </div>
 
         <div>

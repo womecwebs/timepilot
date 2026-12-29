@@ -31,20 +31,20 @@ export function RecentPairsStrip({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 text-xs text-muted-foreground ${className}`}
+      className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-400 ${className}`}
       aria-label="Recent city pairs"
     >
-      <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-neutral-400">
+      <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-neutral-500">
         <History className="h-3 w-3" />
-        <span>Quick pairs</span>
+        <span>Recent</span>
       </span>
       {pairs.map((pair, idx) => (
-        <span key={`${pair.fromSlug}-${pair.toSlug}`} className="inline-flex items-center gap-2">
-          {idx > 0 && <span className="text-neutral-600" aria-hidden="true">·</span>}
+        <span key={`${pair.fromSlug}-${pair.toSlug}`} className="inline-flex items-center gap-2.5">
+          {idx > 0 && <span className="text-neutral-700" aria-hidden="true">·</span>}
           <button
             type="button"
             onClick={() => onSelect(pair.fromSlug, pair.toSlug)}
-            className="text-foreground/80 underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            className="text-neutral-300 transition-colors hover:text-white hover:underline underline-offset-4 whitespace-nowrap"
           >
             {nameFor(pair.fromSlug)} ↔ {nameFor(pair.toSlug)}
           </button>

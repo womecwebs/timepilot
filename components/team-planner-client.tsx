@@ -19,19 +19,11 @@ import {
 } from '@/lib/storage';
 import { LiveClock } from '@/components/live-clock';
 import { CitySearch } from '@/components/city-search';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   Bookmark,
-  Briefcase,
-  CalendarDays,
   Check,
-  Clock,
-  Cloud,
   Copy,
   Download,
-  FileText,
   Link2,
   Plus,
   Share2,
@@ -40,6 +32,20 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_SELECT_CLS,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_BTN_GHOST,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_CHIP_ACTIVE_CLS,
+} from '@/components/tool-cockpit';
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -138,10 +144,10 @@ export function TeamPlannerClient() {
   const [exportFormat, setExportFormat] = useState<'markdown' | 'slack' | 'plain'>('markdown');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'roster' | 'timeline' | 'windows' | 'export'>('roster');
 
   const cloudReady = isSupabaseConfigured();
 
-  // Hydrate saved rosters + optional #t=... shared URL hash cleanly on client
   useEffect(() => {
     setHydrated(true);
     setDateStr(new Date().toISOString().slice(0, 10));
@@ -174,21 +180,19 @@ export function TeamPlannerClient() {
 
   const selectedDate = useMemo(() => new Date(`${dateStr}T12:00:00Z`), [dateStr]);
 
-  // Map members into City objects enriched with each teammate's custom hours
   const memberPairs = useMemo(() => {
-    return members
-      .map((member) => {
-        const baseCity =
-          cities.find((c) => c.citySlug === member.citySlug || c.id === member.citySlug) ??
-          cities[0];
-        const effectiveCity: City = {
-          ...baseCity,
-          name: member.name ? `${member.name} (${baseCity.name})` : baseCity.name,
-          businessHoursStart: member.workStart,
-          businessHoursEnd: member.workEnd,
-        };
-        return { member, baseCity, effectiveCity };
-      });
+    return members.map((member) => {
+      const baseCity =
+        cities.find((c) => c.citySlug === member.citySlug || c.id === member.citySlug) ??
+        cities[0];
+      const effectiveCity: City = {
+        ...baseCity,
+        name: member.name ? `${member.name} (${baseCity.name})` : baseCity.name,
+        businessHoursStart: member.workStart,
+        businessHoursEnd: member.workEnd,
+      };
+      return { member, baseCity, effectiveCity };
+    });
   }, [members]);
 
   const selectedDow = useMemo(() => selectedDate.getUTCDay(), [selectedDate]);
@@ -212,9 +216,10 @@ export function TeamPlannerClient() {
       ianaTimezone: city.timezone,
       workStart: city.businessHoursStart,
       workEnd: city.businessHoursEnd,
-      workdays: city.country === 'Egypt' || city.country === 'Israel' || city.country === 'Qatar'
-        ? [0, 1, 2, 3, 4]
-        : [1, 2, 3, 4, 5],
+      workdays:
+        city.country === 'Egypt' || city.country === 'Israel' || city.country === 'Qatar'
+          ? [0, 1, 2, 3, 4]
+          : [1, 2, 3, 4, 5],
     };
     setMembers((prev) => [...prev, newMember]);
     setEditingMemberId(newMember.id);
@@ -231,7 +236,9 @@ export function TeamPlannerClient() {
         if (m.id !== id) return m;
         const exists = m.workdays.includes(day);
         if (exists && m.workdays.length <= 1) return m;
-        const next = exists ? m.workdays.filter((d) => d !== day) : [...m.workdays, day].sort();
+        const next = exists
+          ? m.workdays.filter((d) => d !== day)
+          : [...m.workdays, day].sort((a, b) => a - b);
         return { ...m, workdays: next };
       })
     );
@@ -291,9 +298,14 @@ export function TeamPlannerClient() {
   };
 
   const buildShareUrl = (singleMember?: TeamMemberRecord) => {
-    const origin = typeof window === 'undefined' ? 'https://timepilots.netlify.app' : window.location.origin;
+    const origin =
+      typeof window === 'undefined' ? 'https://timepilots.netlify.app' : window.location.origin;
     const payload = singleMember
-      ? { name: `${singleMember.name || 'My'} Availability`, notes: singleMember.handoffNote, members: [singleMember] }
+      ? {
+          name: `${singleMember.name || 'My'} Availability`,
+          notes: singleMember.handoffNote,
+          members: [singleMember],
+        }
       : { name: teamName, notes: teamNotes, members };
     const encoded = encodeTeamHash(payload);
     return `${origin}/team-timezone-planner#t=${encoded}`;
@@ -338,7 +350,6 @@ export function TeamPlannerClient() {
       return `${teamName} — Availability Card\n${lines.join('\n')}\nBest overlap (${dateStr}): ${topLine}`;
     }
 
-    // Markdown (Notion / Linear / GitHub)
     const rows = memberPairs.map(
       ({ member, baseCity }) =>
         `| ${member.name || baseCity.name} | ${member.role} | ${baseCity.name} (${member.ianaTimezone}) | ${member.workStart}–${member.workEnd} (${summarizeWorkdays(member.workdays)}) | ${member.handoffNote || '—'} |`
@@ -491,311 +502,257 @@ export function TeamPlannerClient() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Saved Rosters & Cloud Sync Status Bar */}
-      <Card className="border-neutral-200 dark:border-neutral-800">
-        <CardContent className="pt-5 pb-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Saved rosters:
-              </span>
-              {savedTeams.length === 0 && (
-                <span className="text-xs text-muted-foreground">
-                  None saved yet — click Save roster below.
-                </span>
-              )}
-              {savedTeams.map((team) => (
-                <div
-                  key={team.id}
-                  className={`inline-flex items-center rounded-md border text-xs overflow-hidden ${
-                    activeTeamId === team.id
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border bg-muted/40'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => loadRoster(team)}
-                    className="px-2.5 py-1 font-medium"
-                  >
-                    {team.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteRoster(team.id)}
-                    aria-label={`Delete ${team.name}`}
-                    className="px-1.5 py-1 opacity-70 hover:opacity-100 border-l border-current/20"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-mono text-foreground">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {hydrated ? `${onlineNowCount}/${members.length} online now` : '-- online'}
-              </div>
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground">
-                <Cloud className="h-3.5 w-3.5" />
-                {cloudReady ? 'Cloud sync ready' : 'Local-first (zero login)'}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Templates:</span>
-            {ROSTER_TEMPLATES.map((tpl) => (
-              <button
-                key={tpl.label}
-                type="button"
-                onClick={() => applyTemplate(tpl)}
-                className="border border-border bg-muted/30 px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-foreground transition-colors"
-              >
-                {tpl.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="team-name-input" className="text-xs font-medium text-muted-foreground">
-                Team / Workspace Name
-              </label>
-              <input
-                id="team-name-input"
-                type="text"
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="team-notes-input" className="text-xs font-medium text-muted-foreground">
-                Team Note / Async Policy
-              </label>
-              <input
-                id="team-notes-input"
-                type="text"
-                value={teamNotes}
-                onChange={(e) => setTeamNotes(e.target.value)}
-                placeholder="e.g. Async Looms first, live sync Tue/Thu"
-                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={handleSaveRoster}>
-              <Bookmark className="mr-1.5 h-3.5 w-3.5" />
-              Save Roster
-            </Button>
+    <CockpitFrame>
+      <CockpitHeader
+        title={
+          <>
+            <span>{teamName || 'Team Roster'}</span>
+            <span className="inline-flex items-center gap-1.5 border border-white/15 bg-neutral-950 px-2 py-0.5 font-mono text-[10px] font-medium text-neutral-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              {hydrated ? `${onlineNowCount}/${members.length} online` : '--'}
+            </span>
+          </>
+        }
+        meta={
+          cloudReady
+            ? `${members.length} members · Cloud & local rosters`
+            : `${members.length} members · Local-first browser storage`
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={handleSaveRoster} className={COCKPIT_BTN_PRIMARY}>
+              <Bookmark className="h-3.5 w-3.5" />
+              Save
+            </button>
             {activeTeamId && (
-              <Button size="sm" variant="outline" onClick={handleSaveAsNewRoster}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Save Copy
-              </Button>
+              <button type="button" onClick={handleSaveAsNewRoster} className={COCKPIT_BTN_GHOST}>
+                <Plus className="h-3.5 w-3.5" />
+                Copy
+              </button>
             )}
-            <Button size="sm" variant="outline" onClick={() => copyShareUrl('share')}>
+            <button type="button" onClick={() => copyShareUrl('share')} className={COCKPIT_BTN_GHOST}>
               {copiedKey === 'share' ? (
-                <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
               ) : (
-                <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                <Share2 className="h-3.5 w-3.5" />
               )}
-              {copiedKey === 'share' ? 'Link Copied' : 'Share URL Hash'}
-            </Button>
-            <Button size="sm" variant="outline" onClick={launchPollFromTopSlots}>
-              <Vote className="mr-1.5 h-3.5 w-3.5" />
-              Create Async Poll
-            </Button>
+              {copiedKey === 'share' ? 'Copied' : 'Share'}
+            </button>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
-      {/* Add Member / Date / Duration */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Plus className="h-5 w-5" />
-            Configure Team Members &amp; Date
-          </CardTitle>
-          <CardDescription>
-            Add up to 8 teammates. Click any member card below to customize name, role, hours, workdays (Mon–Fri or Sun–Thu), or handoff notes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_170px_130px] gap-4 items-end">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Add member city
-              </label>
-              <CitySearch
-                placeholder="Search a city to add..."
-                redirectOnClick={false}
-                onSelect={handleAddCity}
-              />
-            </div>
-            <div>
-              <label htmlFor="team-date" className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Date (DST-aware)
-              </label>
-              <input
-                id="team-date"
-                type="date"
-                value={dateStr}
-                onChange={(e) => setDateStr(e.target.value)}
-                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm font-mono"
-              />
-            </div>
-            <div>
-              <label htmlFor="team-duration" className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Duration
-              </label>
-              <select
-                id="team-duration"
-                value={duration}
-                onChange={(e) => setDuration(Number(e.target.value))}
-                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+      {/* Saved rosters + templates bar */}
+      <CockpitSubBar>
+        <CockpitTabs
+          ariaLabel="Team planner views"
+          active={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'roster', label: 'Roster', count: members.length },
+            { id: 'timeline', label: 'UTC Timeline' },
+            { id: 'windows', label: 'Top Windows', count: topSlots.length },
+            { id: 'export', label: 'Export Card' },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-1">
+          {ROSTER_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.label}
+              type="button"
+              onClick={() => applyTemplate(tpl)}
+              className={COCKPIT_CHIP_CLS}
+            >
+              {tpl.label}
+            </button>
+          ))}
+        </div>
+      </CockpitSubBar>
+
+      {/* Saved rosters selector strip */}
+      {savedTeams.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-neutral-900/30 px-4 py-2">
+          <span className="text-[10px] uppercase tracking-wider text-neutral-500 mr-1">Saved:</span>
+          {savedTeams.map((team) => (
+            <div
+              key={team.id}
+              className={`inline-flex h-6 items-center border text-[11px] ${
+                activeTeamId === team.id
+                  ? 'border-white bg-white text-neutral-950 font-semibold'
+                  : 'border-white/15 bg-neutral-950 text-neutral-300'
+              }`}
+            >
+              <button type="button" onClick={() => loadRoster(team)} className="px-2 h-full">
+                {team.name}
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteRoster(team.id)}
+                aria-label={`Delete ${team.name}`}
+                className="border-l border-current/20 px-1.5 h-full opacity-70 hover:opacity-100"
               >
-                {[30, 60, 90, 120].map((min) => (
-                  <option key={min} value={min}>
-                    {min} min
-                  </option>
-                ))}
-              </select>
+                <X className="h-2.5 w-2.5" />
+              </button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </div>
+      )}
 
-      {/* Live Team Clocks & Editable Profiles */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Clock className="h-5 w-5" />
-            Team Roster &amp; Live Clocks
-          </CardTitle>
-          <CardDescription>
-            Local offsets computed for {dateStr}. Highlighted days show who is off on that weekday.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {memberPairs.map(({ member, baseCity }) => {
-              const isEditing = editingMemberId === member.id;
-              const isWorkingDay = member.workdays.includes(selectedDow);
-              return (
-                <div
-                  key={member.id}
-                  className="p-4 rounded-lg border border-border bg-muted/20 space-y-3 relative"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-sm truncate">
-                          {member.name || baseCity.name}
-                        </span>
-                        <span className="text-[11px] rounded border border-border bg-background px-2 py-0.5 text-muted-foreground">
-                          {member.role}
-                        </span>
-                        {!isWorkingDay && (
-                          <span className="text-[10px] rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-amber-400">
-                            Off {DAY_SHORT[selectedDow]}
+      {/* Workspace controls row */}
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_145px_105px] gap-2.5 border-b border-white/10 bg-neutral-950 px-4 py-3 items-end">
+        <div>
+          <CockpitFieldLabel htmlFor="team-name-input">Workspace Name</CockpitFieldLabel>
+          <input
+            id="team-name-input"
+            type="text"
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+            className={COCKPIT_INPUT_CLS}
+          />
+        </div>
+        <div>
+          <CockpitFieldLabel>Add Member City</CockpitFieldLabel>
+          <CitySearch
+            variant="cockpit"
+            placeholder="Search city to add..."
+            redirectOnClick={false}
+            onSelect={handleAddCity}
+          />
+        </div>
+        <div>
+          <CockpitFieldLabel htmlFor="team-date">Date (DST-aware)</CockpitFieldLabel>
+          <input
+            id="team-date"
+            type="date"
+            value={dateStr}
+            onChange={(e) => setDateStr(e.target.value)}
+            className={`${COCKPIT_INPUT_CLS} font-mono`}
+          />
+        </div>
+        <div>
+          <CockpitFieldLabel htmlFor="team-duration">Duration</CockpitFieldLabel>
+          <select
+            id="team-duration"
+            value={duration}
+            onChange={(e) => setDuration(Number(e.target.value))}
+            className={`${COCKPIT_SELECT_CLS} font-mono`}
+          >
+            {[30, 60, 90, 120].map((min) => (
+              <option key={min} value={min}>
+                {min}m
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Tab Body */}
+      <div className="p-4">
+        {activeTab === 'roster' && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-white/10 border border-white/10">
+              {memberPairs.map(({ member, baseCity }) => {
+                const isEditing = editingMemberId === member.id;
+                const isWorkingDay = member.workdays.includes(selectedDow);
+                return (
+                  <div key={member.id} className="bg-neutral-950 p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-white">
+                            {member.name || baseCity.name}
                           </span>
-                        )}
+                          <span className="border border-white/15 bg-neutral-900 px-1.5 py-0.5 text-[10px] text-neutral-400">
+                            {member.role}
+                          </span>
+                          {!isWorkingDay && (
+                            <span className="border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
+                              Off {DAY_SHORT[selectedDow]}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10px] text-neutral-500" suppressHydrationWarning>
+                          {baseCity.name} ·{' '}
+                          {hydrated
+                            ? getUTCOffsetString(getTimezoneOffset(member.ianaTimezone, selectedDate))
+                            : member.ianaTimezone}{' '}
+                          · {member.workStart}–{member.workEnd} ({summarizeWorkdays(member.workdays)})
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground mt-0.5" suppressHydrationWarning>
-                        {baseCity.name} ·{' '}
-                        {hydrated
-                          ? getUTCOffsetString(getTimezoneOffset(member.ianaTimezone, selectedDate))
-                          : member.ianaTimezone}{' '}
-                        · {member.workStart}–{member.workEnd} ({summarizeWorkdays(member.workdays)})
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => copyShareUrl(`me-${member.id}`, member)}
-                        title="Copy personal availability link"
-                        className="rounded p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                      >
-                        {copiedKey === `me-${member.id}` ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        ) : (
-                          <Link2 className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingMemberId(isEditing ? null : member.id)}
-                        className="rounded px-2 py-1 text-[11px] border border-border hover:border-foreground/50 transition-colors"
-                      >
-                        {isEditing ? 'Done' : 'Edit'}
-                      </button>
-                      {members.length > 2 && (
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleRemoveMember(member.id)}
-                          aria-label={`Remove ${member.name || baseCity.name}`}
-                          className="rounded p-1.5 text-muted-foreground hover:text-red-500 transition-colors"
+                          onClick={() => copyShareUrl(`me-${member.id}`, member)}
+                          title="Copy personal link"
+                          className="p-1 text-neutral-500 hover:text-white transition-colors"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {copiedKey === `me-${member.id}` ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5" />
+                          )}
                         </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <LiveClock city={baseCity} size="sm" />
-
-                  {member.handoffNote && !isEditing && (
-                    <p className="text-xs text-muted-foreground border-t border-border pt-2">
-                      {member.handoffNote}
-                    </p>
-                  )}
-
-                  {isEditing && (
-                    <div className="border-t border-border pt-3 space-y-3 text-xs">
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={member.name}
-                          onChange={(e) => updateMember(member.id, { name: e.target.value })}
-                          placeholder="Name (optional)"
-                          className="h-8 rounded border border-border bg-background px-2.5"
-                        />
-                        <input
-                          type="text"
-                          value={member.role}
-                          onChange={(e) => updateMember(member.id, { role: e.target.value })}
-                          placeholder="Role"
-                          className="h-8 rounded border border-border bg-background px-2.5"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => setEditingMemberId(isEditing ? null : member.id)}
+                          className="border border-white/15 px-2 py-0.5 text-[10px] text-neutral-300 hover:border-white/40 hover:text-white"
+                        >
+                          {isEditing ? 'Done' : 'Edit'}
+                        </button>
+                        {members.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(member.id)}
+                            aria-label={`Remove ${member.name || baseCity.name}`}
+                            className="p-1 text-neutral-600 hover:text-red-400 transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="space-y-1">
-                          <span className="text-muted-foreground">Start</span>
+                    </div>
+
+                    <LiveClock city={baseCity} size="sm" showCity={false} variant="cockpit" />
+
+                    {member.handoffNote && !isEditing && (
+                      <p className="border-t border-white/10 pt-2 text-[11px] text-neutral-400">
+                        {member.handoffNote}
+                      </p>
+                    )}
+
+                    {isEditing && (
+                      <div className="border-t border-white/10 pt-2.5 space-y-2 text-xs">
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={member.name}
+                            onChange={(e) => updateMember(member.id, { name: e.target.value })}
+                            placeholder="Name"
+                            className={`${COCKPIT_INPUT_CLS} h-8 text-xs`}
+                          />
+                          <input
+                            type="text"
+                            value={member.role}
+                            onChange={(e) => updateMember(member.id, { role: e.target.value })}
+                            placeholder="Role"
+                            className={`${COCKPIT_INPUT_CLS} h-8 text-xs`}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
                           <input
                             type="time"
                             value={member.workStart}
                             onChange={(e) => updateMember(member.id, { workStart: e.target.value })}
-                            className="h-8 w-full rounded border border-border bg-background px-2 font-mono"
+                            className={`${COCKPIT_INPUT_CLS} h-8 font-mono text-xs`}
                           />
-                        </label>
-                        <label className="space-y-1">
-                          <span className="text-muted-foreground">End</span>
                           <input
                             type="time"
                             value={member.workEnd}
                             onChange={(e) => updateMember(member.id, { workEnd: e.target.value })}
-                            className="h-8 w-full rounded border border-border bg-background px-2 font-mono"
+                            className={`${COCKPIT_INPUT_CLS} h-8 font-mono text-xs`}
                           />
-                        </label>
-                      </div>
-                      <div className="space-y-1">
-                        <span className="text-muted-foreground block">Workdays</span>
-                        <div className="flex gap-1">
+                        </div>
+                        <div className="flex items-center gap-1">
                           {DAY_LABELS.map((lbl, idx) => {
                             const active = member.workdays.includes(idx);
                             return (
@@ -803,10 +760,10 @@ export function TeamPlannerClient() {
                                 key={idx}
                                 type="button"
                                 onClick={() => toggleWorkday(member.id, idx)}
-                                className={`h-7 w-7 rounded border text-[11px] font-mono font-semibold transition-colors ${
+                                className={`h-6 w-6 border font-mono text-[10px] font-semibold transition-colors ${
                                   active
-                                    ? 'border-foreground bg-foreground text-background'
-                                    : 'border-border bg-background text-muted-foreground'
+                                    ? 'border-white bg-white text-neutral-950'
+                                    : 'border-white/15 bg-neutral-900 text-neutral-500'
                                 }`}
                               >
                                 {lbl}
@@ -814,60 +771,59 @@ export function TeamPlannerClient() {
                             );
                           })}
                         </div>
+                        <input
+                          type="text"
+                          value={member.handoffNote || ''}
+                          onChange={(e) => updateMember(member.id, { handoffNote: e.target.value })}
+                          placeholder="Async handoff note"
+                          className={`${COCKPIT_INPUT_CLS} h-8 text-xs`}
+                        />
                       </div>
-                      <input
-                        type="text"
-                        value={member.handoffNote || ''}
-                        onChange={(e) => updateMember(member.id, { handoffNote: e.target.value })}
-                        placeholder="Async handoff note (optional)"
-                        className="h-8 w-full rounded border border-border bg-background px-2.5"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div>
+              <CockpitFieldLabel htmlFor="team-notes-input">Async Policy / Note</CockpitFieldLabel>
+              <input
+                id="team-notes-input"
+                type="text"
+                value={teamNotes}
+                onChange={(e) => setTeamNotes(e.target.value)}
+                placeholder="e.g. Async Looms first, live sync Tue/Thu"
+                className={`${COCKPIT_INPUT_CLS} h-8 text-xs`}
+              />
+            </div>
           </div>
-        </CardContent>
-      </Card>
+        )}
 
-      {/* UTC Aligned Timeline */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Briefcase className="h-5 w-5" />
-            Working Hours Timeline (UTC Aligned)
-          </CardTitle>
-          <CardDescription>
-            Each teammate’s custom hours plotted on a 24-hour UTC axis for {dateStr}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
+        {activeTab === 'timeline' && (
+          <div className="space-y-3">
             {memberPairs.map(({ member, baseCity }) => {
               const segments = getUtcSegments(member, selectedDate);
               return (
-                <div key={member.id} className="space-y-1.5">
-                  <div className="flex justify-between text-xs sm:text-sm">
-                    <span className="font-medium">
+                <div key={member.id} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-medium text-white">
                       {member.name ? `${member.name} · ${baseCity.name}` : baseCity.name}
                     </span>
-                    <span className="text-muted-foreground font-mono">
-                      {member.workStart}–{member.workEnd}
+                    <span className="font-mono text-[11px] text-neutral-400">
+                      {member.workStart}–{member.workEnd} ({summarizeWorkdays(member.workdays)})
                     </span>
                   </div>
-                  <div className="h-7 rounded-md bg-muted relative overflow-hidden">
+                  <div className="relative h-6 overflow-hidden border border-white/10 bg-neutral-900">
                     {[0, 6, 12, 18, 24].map((h) => (
                       <div
                         key={h}
-                        className="absolute top-0 bottom-0 w-px bg-border"
+                        className="absolute top-0 bottom-0 w-px bg-white/10"
                         style={{ left: `${(h / 24) * 100}%` }}
                       />
                     ))}
                     {segments.map((seg, idx) => (
                       <div
                         key={idx}
-                        className="absolute top-0 bottom-0 bg-foreground/60 rounded-sm"
+                        className="absolute top-0 bottom-0 bg-white/70"
                         style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
                       />
                     ))}
@@ -875,130 +831,99 @@ export function TeamPlannerClient() {
                 </div>
               );
             })}
+            <div className="flex justify-between font-mono text-[10px] text-neutral-500 pt-1">
+              <span>00:00 UTC</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00 UTC</span>
+            </div>
           </div>
-          <div className="flex justify-between text-[11px] font-mono text-muted-foreground mt-3">
-            <span>00:00 UTC</span>
-            <span>06:00</span>
-            <span>12:00</span>
-            <span>18:00</span>
-            <span>24:00 UTC</span>
-          </div>
-        </CardContent>
-      </Card>
+        )}
 
-      {/* Recommended Windows (TW3-safe /10 opacity classes!) */}
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <CalendarDays className="h-5 w-5" />
-              Top Recommended Meeting Windows
-            </CardTitle>
-            <CardDescription>
-              Sleep-aware ranking across everyone’s custom working hours.
-            </CardDescription>
-          </div>
-          <Button size="sm" variant="outline" onClick={launchPollFromTopSlots}>
-            <Vote className="mr-1.5 h-3.5 w-3.5" />
-            Turn Top 4 Into Poll
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {activeTab === 'windows' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-white/10 border border-white/10">
             {topSlots.map((slot) => (
-              <div
-                key={`${slot.utcHour}-${slot.utcMinute}`}
-                className="p-4 rounded-lg border border-border bg-muted/20 space-y-3"
-              >
+              <div key={`${slot.utcHour}-${slot.utcMinute}`} className="bg-neutral-950 p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold font-mono text-base">
+                  <span className="font-mono text-sm font-bold text-white tabular-nums">
                     {String(slot.utcHour).padStart(2, '0')}:
                     {String(slot.utcMinute).padStart(2, '0')} UTC
                   </span>
-                  <Badge
-                    variant={
-                      slot.quality === 'Excellent'
-                        ? 'default'
-                        : slot.quality === 'Good'
-                        ? 'secondary'
-                        : 'outline'
-                    }
-                  >
+                  <span className="border border-white/20 bg-neutral-900 px-2 py-0.5 font-mono text-[10px] text-neutral-200 tabular-nums">
                     {slot.score}/100 · {slot.quality}
-                  </Badge>
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {slot.localTimes.map((lt) => (
                     <span
                       key={lt.city}
-                      className={`text-xs px-2 py-0.5 rounded border ${
+                      className={`border px-1.5 py-0.5 font-mono text-[10px] ${
                         lt.band === 'business'
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
                           : lt.band === 'awake'
-                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                          : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                            ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                            : 'border-red-500/35 bg-red-500/10 text-red-300'
                       }`}
                     >
                       {lt.city}: {formatLocalSlot(lt)}
                     </span>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">{slot.explanation}</p>
+                <p className="text-[11px] text-neutral-400">{slot.explanation}</p>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        )}
 
-      {/* Team Availability Card Exporter */}
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <FileText className="h-5 w-5" />
-              Team Availability Card
-            </CardTitle>
-            <CardDescription>
-              Paste straight into Notion, GitHub READMEs, Linear docs, Slack topics, or onboarding guides.
-            </CardDescription>
+        {activeTab === 'export' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-1">
+                {(['markdown', 'slack', 'plain'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setExportFormat(fmt)}
+                    className={`capitalize ${exportFormat === fmt ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}`}
+                  >
+                    {fmt}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={downloadRosterPng} className={COCKPIT_BTN_GHOST}>
+                  <Download className="h-3.5 w-3.5" />
+                  PNG Card
+                </button>
+                <button type="button" onClick={copyAvailabilityCard} className={COCKPIT_BTN_PRIMARY}>
+                  {copiedKey === 'card' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedKey === 'card' ? 'Copied' : `Copy ${exportFormat}`}
+                </button>
+              </div>
+            </div>
+            <pre className="overflow-x-auto whitespace-pre-wrap break-words border border-white/10 bg-neutral-900/60 p-4 font-mono text-xs text-neutral-200 leading-relaxed">
+              <code>{availabilityExport}</code>
+            </pre>
           </div>
-          <div className="flex items-center gap-1.5">
-            {(['markdown', 'slack', 'plain'] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                onClick={() => setExportFormat(fmt)}
-                className={`rounded border px-2.5 py-1 text-xs capitalize transition-colors ${
-                  exportFormat === fmt
-                    ? 'border-foreground bg-foreground text-background font-semibold'
-                    : 'border-border text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {fmt}
-              </button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-neutral-950 p-4 font-mono text-xs text-neutral-100 leading-relaxed">
-            <code>{availabilityExport}</code>
-          </pre>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={downloadRosterPng}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              Download PNG Card
-            </Button>
-            <Button size="sm" onClick={copyAvailabilityCard}>
-              {copiedKey === 'card' ? (
-                <Check className="mr-1.5 h-3.5 w-3.5" />
-              ) : (
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              {copiedKey === 'card' ? 'Copied!' : `Copy ${exportFormat} Card`}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </div>
+
+      <CockpitFooterBar
+        left={
+          <span className="font-mono text-[11px] tabular-nums">
+            {topSlots[0]
+              ? `Best window: ${String(topSlots[0].utcHour).padStart(2, '0')}:${String(topSlots[0].utcMinute).padStart(2, '0')} UTC (${topSlots[0].score}/100)`
+              : 'Add members to score overlap'}
+          </span>
+        }
+        right={
+          <button type="button" onClick={launchPollFromTopSlots} className={COCKPIT_BTN_GHOST}>
+            <Vote className="h-3.5 w-3.5" />
+            Turn Top 4 Into Poll
+          </button>
+        }
+      />
+    </CockpitFrame>
   );
 }

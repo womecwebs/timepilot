@@ -5,12 +5,11 @@ import { CitySearch } from '@/components/city-search';
 import { City, cities } from '@/lib/timezone-data';
 import { isBusinessHours, getTimezoneAbbreviation, observesDST } from '@/lib/timezone-utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import {
   Briefcase,
-  CheckCircle,
-  XCircle,
   Globe,
+  Plus,
+  X,
 } from 'lucide-react';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
@@ -19,6 +18,13 @@ import { MarketsTicker } from '@/components/tool-upgrades/markets-ticker';
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { canonicalUrl } from '@/lib/seo-config';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_CHIP_ACTIVE_CLS,
+} from '@/components/tool-cockpit';
 
 const SUN_THU_COUNTRIES = new Set(['UAE', 'United Arab Emirates', 'Qatar', 'Saudi Arabia', 'Israel', 'Egypt']);
 
@@ -46,10 +52,15 @@ export default function BusinessHoursPage() {
   const isClosingSoon = (city: City): boolean => {
     if (!isBusinessHours(city)) return false;
     const endHour = parseInt(city.businessHoursEnd, 10) || 17;
-    const localHour = parseInt(
-      new Intl.DateTimeFormat('en-GB', { timeZone: city.timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()),
-      10
-    ) % 24;
+    const localHour =
+      parseInt(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: city.timezone,
+          hour: '2-digit',
+          hourCycle: 'h23',
+        }).format(new Date()),
+        10
+      ) % 24;
     return endHour - localHour <= 2 && endHour - localHour >= 0;
   };
 
@@ -60,6 +71,8 @@ export default function BusinessHoursPage() {
     if (filterMode === 'closing') return isClosingSoon(city);
     return true;
   });
+
+  const openCount = selectedCities.filter((c) => isBusinessHours(c)).length;
 
   return (
     <main className="w-full">
@@ -122,138 +135,120 @@ export default function BusinessHoursPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="business-hours" />}
       >
-
-      <MarketsTicker />
-
-      {/* Search & Filter */}
-      <div className="max-w-2xl mx-auto mb-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="flex-1">
-          <CitySearch
-            placeholder="Add a city to check business hours..."
-            redirectOnClick={false}
-            onSelect={addCity}
+        <CockpitFrame>
+          <CockpitHeader
+            title="Business Hours & Markets"
+            meta={`${openCount}/${selectedCities.length} offices open right now`}
+            actions={
+              <SaveToDashboardLink href="/dashboard/clocks" label="Save" className="h-9" />
+            }
           />
-        </div>
-        <SaveToDashboardLink href="/dashboard/hours" label="Save to Dashboard" />
-      </div>
 
-      <div className="max-w-4xl mx-auto mb-6 flex flex-wrap justify-center gap-2">
-        {[
-          { id: 'all', label: `All (${selectedCities.length})` },
-          { id: 'open', label: 'Open Now' },
-          { id: 'sun-thu', label: 'Sun–Thu' },
-          { id: 'no-dst', label: 'No DST' },
-          { id: 'closing', label: 'Closing Soon' },
-        ].map((chip) => (
-          <button
-            key={chip.id}
-            type="button"
-            onClick={() => setFilterMode(chip.id as 'all' | 'open' | 'sun-thu' | 'no-dst' | 'closing')}
-            className={`border px-3 py-1 text-xs font-medium transition-colors ${
-              filterMode === chip.id
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
+          <MarketsTicker />
 
-      {/* Quick Add */}
-      <div className="max-w-xl mx-auto mb-8">
-        <div className="flex flex-wrap gap-2 justify-center">
-          {['london', 'new-york', 'tokyo', 'dubai', 'sydney', 'singapore', 'paris'].map((id) => {
-            const city = cities.find((c) => c.id === id);
-            if (!city || selectedCities.some((c) => c.id === id)) return null;
-            return (
-              <Badge
-                key={id}
-                variant="outline"
-                className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
-                onClick={() => addCity(city)}
-              >
-                {city.name}
-              </Badge>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Results */}
-      {selectedCities.length > 0 && (
-        <div className="max-w-4xl mx-auto">
-          {visibleCities.length === 0 ? (
-            <div className="border border-border bg-muted/20 p-8 text-center text-sm text-muted-foreground">
-              No cities match the selected filter right now. Try switching back to All.
-            </div>
-          ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {visibleCities.map((city) => {
-              const isOpen = isBusinessHours(city);
-              const tzAbbr = getTimezoneAbbreviation(city.timezone);
-
-              return (
-                <Card
-                  key={city.id}
-                  className={`relative overflow-hidden ${
-                    isOpen ? 'border-green-500/50' : 'border-muted'
-                  }`}
+          <CockpitSubBar>
+            <div className="flex flex-wrap gap-1">
+              {[
+                { id: 'all', label: `All (${selectedCities.length})` },
+                { id: 'open', label: 'Open Now' },
+                { id: 'sun-thu', label: 'Sun–Thu' },
+                { id: 'no-dst', label: 'No DST' },
+                { id: 'closing', label: 'Closing Soon' },
+              ].map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() =>
+                    setFilterMode(chip.id as 'all' | 'open' | 'sun-thu' | 'no-dst' | 'closing')
+                  }
+                  className={filterMode === chip.id ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}
                 >
-                  <div
-                    className={`absolute top-0 left-0 right-0 h-1 ${
-                      isOpen ? 'bg-green-500' : 'bg-muted-foreground/30'
-                    }`}
-                  />
-                  <CardContent className="pt-6">
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <h3 className="font-semibold">{city.name}</h3>
-                        <p className="text-sm text-muted-foreground">{city.country}</p>
-                      </div>
-                      {isOpen ? (
-                        <Badge className="bg-green-500 text-white">
-                          <CheckCircle className="mr-1 h-3 w-3" />
-                          Open
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary">
-                          <XCircle className="mr-1 h-3 w-3" />
-                          Closed
-                        </Badge>
-                      )}
-                    </div>
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            <div className="w-full sm:w-64">
+              <CitySearch
+                variant="cockpit"
+                placeholder="Add city..."
+                redirectOnClick={false}
+                onSelect={addCity}
+              />
+            </div>
+          </CockpitSubBar>
 
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Business Hours</span>
-                        <span className="font-medium">
-                          {city.businessHoursStart} - {city.businessHoursEnd}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Timezone</span>
-                        <span className="font-medium">{tzAbbr}</span>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 pt-4 border-t">
-                      <button
-                        onClick={() => removeCity(city.id)}
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </CardContent>
-                </Card>
+          {/* Quick Add strip */}
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-neutral-900/30 px-4 py-2">
+            <span className="text-[10px] uppercase tracking-wider text-neutral-500 mr-1">Quick add:</span>
+            {['london', 'new-york', 'tokyo', 'dubai', 'sydney', 'singapore', 'paris', 'berlin', 'mumbai'].map((id) => {
+              const city = cities.find((c) => c.id === id);
+              if (!city || selectedCities.some((c) => c.id === id)) return null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => addCity(city)}
+                  className={COCKPIT_CHIP_CLS}
+                >
+                  <Plus className="h-2.5 w-2.5" />
+                  {city.name}
+                </button>
               );
             })}
           </div>
-          )}
-        </div>
-      )}
 
+          {visibleCities.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-neutral-400">
+              No cities match the selected filter right now. Switch back to All.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-white/10">
+              {visibleCities.map((city) => {
+                const isOpen = isBusinessHours(city);
+                const tzAbbr = getTimezoneAbbreviation(city.timezone);
+                return (
+                  <div
+                    key={city.id}
+                    className="bg-neutral-950 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              isOpen ? 'bg-emerald-400' : 'bg-neutral-600'
+                            }`}
+                          />
+                          <h3 className="truncate text-sm font-semibold text-white">{city.name}</h3>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-neutral-500">
+                          {city.country}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeCity(city.id)}
+                        aria-label={`Remove ${city.name}`}
+                        className="text-neutral-600 hover:text-white transition-colors"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-white/10 pt-2.5 font-mono text-[11px]">
+                      <span className="text-neutral-300 tabular-nums">
+                        {city.businessHoursStart}–{city.businessHoursEnd} {tzAbbr}
+                      </span>
+                      <span className={isOpen ? 'text-emerald-400 font-semibold' : 'text-neutral-500'}>
+                        {isOpen ? 'OPEN' : 'CLOSED'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CockpitFrame>
       </FocusToolShell>
     </main>
   );

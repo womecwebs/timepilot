@@ -10,6 +10,7 @@ interface CitySearchProps {
   className?: string;
   redirectOnClick?: boolean;
   onSelect?: (city: City) => void;
+  variant?: 'default' | 'cockpit';
 }
 
 export function CitySearch({
@@ -17,6 +18,7 @@ export function CitySearch({
   className = '',
   redirectOnClick = true,
   onSelect,
+  variant = 'default',
 }: CitySearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<City[]>([]);
@@ -24,6 +26,7 @@ export function CitySearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const isCockpit = variant === 'cockpit';
 
   useEffect(() => {
     if (query.length >= 1) {
@@ -67,7 +70,11 @@ export function CitySearch({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search
+          className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 ${
+            isCockpit ? 'text-neutral-500' : 'text-muted-foreground'
+          }`}
+        />
         <input
           ref={inputRef}
           type="text"
@@ -76,7 +83,11 @@ export function CitySearch({
           onKeyDown={handleKeyDown}
           onFocus={() => query.length >= 1 && setIsOpen(true)}
           placeholder={placeholder}
-          className="w-full h-12 pl-10 pr-4 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+          className={
+            isCockpit
+              ? 'w-full h-9 pl-9 pr-8 rounded-none border border-white/15 bg-neutral-900 text-sm text-white placeholder:text-neutral-500 focus:border-white/50 focus:outline-none transition-colors'
+              : 'w-full h-12 pl-10 pr-4 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent'
+          }
           aria-label="Search for a city"
           aria-expanded={isOpen}
           aria-controls="city-search-results"
@@ -85,14 +96,17 @@ export function CitySearch({
         />
         {query && (
           <button
+            type="button"
             onClick={() => {
               setQuery('');
               inputRef.current?.focus();
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className={`absolute right-2.5 top-1/2 -translate-y-1/2 ${
+              isCockpit ? 'text-neutral-500 hover:text-white' : 'text-muted-foreground hover:text-foreground'
+            }`}
             aria-label="Clear search"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
@@ -100,22 +114,40 @@ export function CitySearch({
       {isOpen && results.length > 0 && (
         <ul
           id="city-search-results"
-          className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-80 overflow-auto"
+          className={
+            isCockpit
+              ? 'absolute z-50 w-full mt-1 rounded-none border border-white/20 bg-neutral-950 text-white shadow-2xl max-h-72 overflow-auto tp-scrollbar divide-y divide-white/5'
+              : 'absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-80 overflow-auto'
+          }
           role="listbox"
         >
           {results.map((city) => (
             <li
               key={city.id}
               onClick={() => handleSelect(city)}
-              className="flex items-center gap-3 p-3 hover:bg-accent cursor-pointer transition-colors"
+              className={
+                isCockpit
+                  ? 'flex items-center gap-2.5 px-3 py-2 hover:bg-white/10 cursor-pointer transition-colors'
+                  : 'flex items-center gap-3 p-3 hover:bg-accent cursor-pointer transition-colors'
+              }
               role="option"
               aria-selected={false}
             >
-              <MapPin className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+              <MapPin
+                className={`h-3.5 w-3.5 flex-shrink-0 ${
+                  isCockpit ? 'text-neutral-500' : 'text-muted-foreground'
+                }`}
+              />
               <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">{city.name}</div>
-                <div className="text-sm text-muted-foreground truncate">
-                  {city.country} - {city.timezone}
+                <div className={`font-medium truncate ${isCockpit ? 'text-xs text-white' : ''}`}>
+                  {city.name}
+                </div>
+                <div
+                  className={`truncate ${
+                    isCockpit ? 'text-[11px] text-neutral-400 font-mono' : 'text-sm text-muted-foreground'
+                  }`}
+                >
+                  {city.country} · {city.timezone}
                 </div>
               </div>
             </li>
@@ -124,7 +156,13 @@ export function CitySearch({
       )}
 
       {isOpen && query.length >= 1 && results.length === 0 && (
-        <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg p-4 text-center text-muted-foreground">
+        <div
+          className={
+            isCockpit
+              ? 'absolute z-50 w-full mt-1 rounded-none border border-white/20 bg-neutral-950 p-3 text-center text-xs text-neutral-400 shadow-2xl'
+              : 'absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg p-4 text-center text-muted-foreground'
+          }
+        >
           No cities found for &quot;{query}&quot;
         </div>
       )}

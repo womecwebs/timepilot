@@ -121,15 +121,15 @@ export function FocusToolShell({
         data-tp-focus-mode="stage"
         className={
           showFocusOverlay
-            ? 'fixed inset-0 z-40 flex flex-col bg-background text-foreground tp-scrollbar'
+            ? 'fixed inset-0 z-40 flex flex-col bg-neutral-950 text-white tp-scrollbar'
             : 'relative w-full tp-scrollbar'
         }
       >
-        {/* Top Affiliate Banner */}
+        {/* Top Banner */}
         <div
           className={
             showFocusOverlay
-              ? 'shrink-0 border-b border-border bg-background/95 px-4 py-2 backdrop-blur-md'
+              ? 'shrink-0 border-b border-white/10 bg-neutral-950/95 px-4 py-2 backdrop-blur-md'
               : 'container mx-auto max-w-7xl px-4 pt-6 pb-2'
           }
         >
@@ -138,26 +138,23 @@ export function FocusToolShell({
           </div>
         </div>
 
-        {/* Interactive Tool + Right Affiliate Sidebar ONLY */}
+        {/* Interactive Tool + Right Sidebar ONLY */}
         <div
           className={
             showFocusOverlay
               ? 'min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-16 tp-scrollbar'
-              : 'container mx-auto max-w-7xl px-4 py-8'
+              : 'container mx-auto max-w-7xl px-4 py-6'
           }
         >
-          <div className="mx-auto max-w-7xl grid grid-cols-1 gap-8 items-start lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="mx-auto max-w-[1380px] grid grid-cols-1 gap-6 items-start lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0">{children}</div>
             <aside
-              aria-label="Featured partner offers"
+              aria-label="Travel booking options"
               className={`w-full lg:w-[340px] lg:shrink-0 ${
                 showFocusOverlay ? 'lg:sticky lg:top-0' : 'lg:sticky lg:top-24'
               }`}
             >
-              <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-100/90 dark:bg-neutral-900/90 p-4 backdrop-blur-sm">
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                  Featured partners
-                </p>
+              <div className="rounded-none border border-white/10 bg-neutral-900/95 p-4 backdrop-blur-sm">
                 <div className="flex flex-col items-center gap-5">{sidebar}</div>
               </div>
             </aside>
@@ -166,7 +163,7 @@ export function FocusToolShell({
 
         {/* Thin Blurred Bottom Bar with Centered Big Arrow to Unlock Rest of Page */}
         {showFocusOverlay && (
-          <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-50 flex h-12 items-center justify-center border-t border-white/20 bg-neutral-950/60 backdrop-blur-md">
+          <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-50 flex h-12 items-center justify-center border-t border-white/15 bg-neutral-950/75 backdrop-blur-md">
             <button
               type="button"
               onClick={unlockAndScrollDown}

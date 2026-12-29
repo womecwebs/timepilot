@@ -11,13 +11,11 @@ import {
   calculateWorkingHoursOverlap,
   getTimezoneAbbreviation,
 } from '@/lib/timezone-utils';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Calculator,
-  Briefcase,
   ArrowRight,
   ChevronRight,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
@@ -27,11 +25,22 @@ import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { recordRecentPair } from '@/lib/user-pins';
 import { canonicalUrl } from '@/lib/seo-config';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_BTN_GHOST,
+} from '@/components/tool-cockpit';
 
 export default function TimeDifferencePage() {
   const [city1, setCity1] = useState<City | null>(null);
   const [city2, setCity2] = useState<City | null>(null);
   const [refYear, setRefYear] = useState(2026);
+  const [activeTab, setActiveTab] = useState<'compare' | 'annual'>('compare');
   const [result, setResult] = useState<{
     diff: number;
     overlap: ReturnType<typeof calculateWorkingHoursOverlap>;
@@ -54,12 +63,20 @@ export default function TimeDifferencePage() {
 
   const handleCalculate = (c1 = city1, c2 = city2) => {
     if (!c1 || !c2) return;
-
-    const diff = getTimeDifference(c1, c2);
-    const overlap = calculateWorkingHoursOverlap(c1, c2);
-
     recordRecentPair(c1.citySlug, c2.citySlug);
-    setResult({ diff, overlap });
+    setResult({
+      diff: getTimeDifference(c1, c2),
+      overlap: calculateWorkingHoursOverlap(c1, c2),
+    });
+  };
+
+  const swapCities = () => {
+    if (!city1 || !city2) return;
+    const next1 = city2;
+    const next2 = city1;
+    setCity1(next1);
+    setCity2(next2);
+    handleCalculate(next1, next2);
   };
 
   const monthlyGaps = useMemo(() => {
@@ -83,10 +100,6 @@ export default function TimeDifferencePage() {
     }
     return hours;
   }, [city1, city2, result]);
-
-  const quickComparison = city1 && city2 ? (
-    `${city1.name} (${getUTCOffsetString(getTimezoneOffset(city1.timezone))}) and ${city2.name} (${getUTCOffsetString(getTimezoneOffset(city2.timezone))})`
-  ) : null;
 
   return (
     <main className="w-full">
@@ -155,260 +168,220 @@ export default function TimeDifferencePage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="time-difference" />}
       >
-
-      {/* Input Card */}
-      <Card className="max-w-3xl mx-auto mb-12">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <CardTitle>Compare Two Cities</CardTitle>
-          <SaveToDashboardLink href="/dashboard/difference" label="Save to Dashboard" />
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <RecentPairsStrip
-            onSelect={(fromSlug, toSlug) => {
-              const c1 = cities.find((c) => c.citySlug === fromSlug) || null;
-              const c2 = cities.find((c) => c.citySlug === toSlug) || null;
-              setCity1(c1);
-              setCity2(c2);
-              if (c1 && c2) handleCalculate(c1, c2);
-            }}
+        <CockpitFrame>
+          <CockpitHeader
+            title="Time Difference"
+            meta={
+              city1 && city2 && result
+                ? `${city1.name} vs ${city2.name} · ${Math.abs(result.diff)}h ${result.diff >= 0 ? 'ahead' : 'behind'}`
+                : 'Side-by-side IANA delta and overlap'
+            }
+            actions={<SaveToDashboardLink href="/dashboard/converter" label="Save" className="h-9" />}
           />
-          {/* City 1 */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">First City</label>
-            <CitySearch
-              placeholder="Select first city..."
-              redirectOnClick={false}
-              onSelect={setCity1}
-              className="w-full"
+
+          <CockpitSubBar>
+            <CockpitTabs
+              ariaLabel="Time difference views"
+              active={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: 'compare', label: 'Compare' },
+                { id: 'annual', label: `12-Month Gap (${refYear})` },
+              ]}
             />
-            {city1 && (
-              <div className="text-sm text-muted-foreground">
-                {city1.name}, {city1.country} - {getTimezoneAbbreviation(city1.timezone)}
-              </div>
-            )}
-          </div>
+            <span className="font-mono text-[11px] text-neutral-500">
+              {city1 && city2
+                ? `${getUTCOffsetString(getTimezoneOffset(city1.timezone))} / ${getUTCOffsetString(getTimezoneOffset(city2.timezone))}`
+                : ''}
+            </span>
+          </CockpitSubBar>
 
-          {/* City 2 */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Second City</label>
-            <CitySearch
-              placeholder="Select second city..."
-              redirectOnClick={false}
-              onSelect={setCity2}
-              className="w-full"
+          <div className="p-4 space-y-4">
+            <RecentPairsStrip
+              onSelect={(fromSlug, toSlug) => {
+                const c1 = cities.find((c) => c.citySlug === fromSlug) || null;
+                const c2 = cities.find((c) => c.citySlug === toSlug) || null;
+                setCity1(c1);
+                setCity2(c2);
+                if (c1 && c2) handleCalculate(c1, c2);
+              }}
             />
-            {city2 && (
-              <div className="text-sm text-muted-foreground">
-                {city2.name}, {city2.country} - {getTimezoneAbbreviation(city2.timezone)}
+
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-end">
+              <div>
+                <CockpitFieldLabel>First City</CockpitFieldLabel>
+                <CitySearch
+                  variant="cockpit"
+                  placeholder={city1 ? `${city1.name}, ${city1.country}` : 'Select first city...'}
+                  redirectOnClick={false}
+                  onSelect={(c) => {
+                    setCity1(c);
+                    if (city2) handleCalculate(c, city2);
+                  }}
+                />
+                {city1 && (
+                  <div className="mt-1 font-mono text-[11px] text-neutral-500">
+                    {getTimezoneAbbreviation(city1.timezone)} · {getUTCOffsetString(getTimezoneOffset(city1.timezone))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Calculate Button */}
-          <Button
-            onClick={() => handleCalculate()}
-            disabled={!city1 || !city2}
-            className="w-full"
-          >
-            <Calculator className="mr-2 h-4 w-4" />
-            Calculate Difference
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Result */}
-      {result && city1 && city2 && (
-        <div className="max-w-3xl mx-auto mb-12 space-y-6">
-          {/* Main Result */}
-          <Card className="border-primary/50">
-            <CardHeader>
-              <CardTitle>Time Difference</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center">
-                <div className="text-5xl font-bold mb-4">
-                  {Math.abs(result.diff)}
-                  <span className="text-3xl ml-2">hours</span>
-                </div>
-                <p className="text-lg text-muted-foreground">
-                  {city2.name} is <strong>{Math.abs(result.diff)} hours</strong>{' '}
-                  {result.diff >= 0 ? 'ahead of' : 'behind'} {city1.name}
-                </p>
-                <div className="mt-4 text-sm text-muted-foreground">
-                  {city1.name}: {getUTCOffsetString(getTimezoneOffset(city1.timezone))} |{' '}
-                  {city2.name}: {getUTCOffsetString(getTimezoneOffset(city2.timezone))}
-                </div>
+              <div className="flex justify-center md:pb-5">
+                <button
+                  type="button"
+                  onClick={swapCities}
+                  disabled={!city1 || !city2}
+                  aria-label="Swap cities"
+                  className={`${COCKPIT_BTN_GHOST} w-9 px-0`}
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                </button>
               </div>
-            </CardContent>
-          </Card>
 
-          {/* Visual Timeline */}
-          <Card>
-            <CardHeader>
-              <CardTitle>24-Hour Visual Timeline</CardTitle>
-            </CardHeader>
-            <CardContent>
+              <div>
+                <CockpitFieldLabel>Second City</CockpitFieldLabel>
+                <CitySearch
+                  variant="cockpit"
+                  placeholder={city2 ? `${city2.name}, ${city2.country}` : 'Select second city...'}
+                  redirectOnClick={false}
+                  onSelect={(c) => {
+                    setCity2(c);
+                    if (city1) handleCalculate(city1, c);
+                  }}
+                />
+                {city2 && (
+                  <div className="mt-1 font-mono text-[11px] text-neutral-500">
+                    {getTimezoneAbbreviation(city2.timezone)} · {getUTCOffsetString(getTimezoneOffset(city2.timezone))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {activeTab === 'compare' && result && city1 && city2 && (
               <div className="space-y-4">
-                {/* City 1 Line */}
-                <div>
-                  <div className="text-sm font-medium mb-2">{city1.name}</div>
-                  <div className="h-10 rounded-lg bg-muted relative overflow-hidden">
-                    {[0, 6, 12, 18, 24].map((h) => (
-                      <div
-                        key={h}
-                        className="absolute top-0 bottom-0 w-px bg-border"
-                        style={{ left: `${(h / 24) * 100}%` }}
-                      />
-                    ))}
-                    <div
-                      className="absolute top-0 bottom-0 bg-primary/30 rounded"
-                      style={{
-                        left: `${(parseInt(city1.businessHoursStart) / 24) * 100}%`,
-                        width: `${((parseInt(city1.businessHoursEnd) - parseInt(city1.businessHoursStart)) / 24) * 100}%`,
-                      }}
-                    />
+                {/* Hero delta + overlap KPIs */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-white/10 border border-white/10">
+                  <div className="bg-neutral-900/50 p-4">
+                    <div className="text-[10px] uppercase tracking-wider text-neutral-500">Time Gap</div>
+                    <div className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
+                      {Math.abs(result.diff)}h
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      {city2.name} is {result.diff >= 0 ? 'ahead' : 'behind'}
+                    </div>
                   </div>
-                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>00:00</span>
-                    <span className="text-primary">Business Hours</span>
-                    <span>24:00</span>
+                  <div className="bg-neutral-900/50 p-4">
+                    <div className="text-[10px] uppercase tracking-wider text-neutral-500">Work Overlap</div>
+                    <div className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
+                      {result.overlap.length ? `${result.overlap[0].hours}h` : '0h'}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      {result.overlap.length
+                        ? `${result.overlap[0].start}–${result.overlap[0].end} (${city1.name})`
+                        : 'No shared office window'}
+                    </div>
+                  </div>
+                  <div className="bg-neutral-900/50 p-4">
+                    <div className="text-[10px] uppercase tracking-wider text-neutral-500">Polite Call (08–21)</div>
+                    <div className="mt-1 font-mono text-lg font-bold text-white tabular-nums">
+                      {politeHours.length
+                        ? `${String(politeHours[0]).padStart(2, '0')}:00–${String(politeHours[politeHours.length - 1] + 1).padStart(2, '0')}:00`
+                        : 'None'}
+                    </div>
+                    <div className="text-[11px] text-neutral-400">
+                      {politeHours.length ? `${politeHours.length} awake hours` : 'Consider async note'}
+                    </div>
                   </div>
                 </div>
 
-                {/* City 2 Line */}
-                <div>
-                  <div className="text-sm font-medium mb-2">{city2.name}</div>
-                  <div className="h-10 rounded-lg bg-muted relative overflow-hidden">
-                    {[0, 6, 12, 18, 24].map((h) => (
-                      <div
-                        key={h}
-                        className="absolute top-0 bottom-0 w-px bg-border"
-                        style={{ left: `${(h / 24) * 100}%` }}
-                      />
-                    ))}
-                    <div
-                      className="absolute top-0 bottom-0 bg-green-500/30 rounded"
-                      style={{
-                        left: `${(parseInt(city2.businessHoursStart) / 24) * 100}%`,
-                        width: `${((parseInt(city2.businessHoursEnd) - parseInt(city2.businessHoursStart)) / 24) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>00:00</span>
-                    <span className="text-green-600">Business Hours</span>
-                    <span>24:00</span>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Business Hours Overlap */}
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Briefcase className="inline mr-2 h-5 w-5" />
-                Working Hours Overlap
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {result.overlap.length > 0 ? (
-                <div className="space-y-2">
-                  {result.overlap.map((o, i) => (
-                    <div
-                      key={i}
-                      className="p-4 rounded-lg bg-green-500/10 border border-green-500/30"
-                    >
-                      <div className="font-semibold text-green-700 dark:text-green-400">
-                        {o.start} - {o.end} ({city1.name} time)
+                {/* Compact 24h overlap timeline */}
+                <div className="border border-white/10 bg-neutral-900/30 p-4 space-y-3">
+                  {[
+                    { city: city1, bar: 'bg-white/75' },
+                    { city: city2, bar: 'bg-emerald-400/60' },
+                  ].map(({ city, bar }) => (
+                    <div key={city.id}>
+                      <div className="mb-1 flex justify-between text-xs">
+                        <span className="font-medium text-neutral-200">{city.name}</span>
+                        <span className="font-mono text-[11px] text-neutral-500">
+                          {city.businessHoursStart}–{city.businessHoursEnd}
+                        </span>
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {o.hours} hours of overlapping business hours in both cities
+                      <div className="relative h-6 overflow-hidden bg-neutral-900 border border-white/10">
+                        {[0, 6, 12, 18, 24].map((h) => (
+                          <div
+                            key={h}
+                            className="absolute top-0 bottom-0 w-px bg-white/10"
+                            style={{ left: `${(h / 24) * 100}%` }}
+                          />
+                        ))}
+                        <div
+                          className={`absolute top-0 bottom-0 ${bar}`}
+                          style={{
+                            left: `${(parseInt(city.businessHoursStart, 10) / 24) * 100}%`,
+                            width: `${((parseInt(city.businessHoursEnd, 10) - parseInt(city.businessHoursStart, 10)) / 24) * 100}%`,
+                          }}
+                        />
                       </div>
                     </div>
                   ))}
-                  {quickComparison && (
-                    <Link
-                      href={`/meeting-planner/${city1.citySlug}/${city2.citySlug}`}
-                      className="block mt-4"
-                    >
-                      <Button variant="outline" className="w-full">
-                        Open Meeting Planner
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              ) : (
-                <div className="p-4 rounded-lg bg-orange-500/10 border border-orange-500/30">
-                  <div className="font-semibold text-orange-700 dark:text-orange-400">
-                    No Overlapping Business Hours
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    These cities&apos; business hours don&apos;t overlap without adjusting schedules.
+                  <div className="flex justify-between font-mono text-[10px] text-neutral-500">
+                    <span>00:00</span>
+                    <span>06:00</span>
+                    <span>12:00</span>
+                    <span>18:00</span>
+                    <span>24:00</span>
                   </div>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* 12-Month DST Gap Variation Strip */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">12-Month Time Gap ({refYear})</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-                {monthlyGaps.map((m) => {
-                  const shifted = Math.abs(m.diff - baseGap) > 0.01;
-                  return (
-                    <div
-                      key={m.label}
-                      className={`border p-2 text-center ${
-                        shifted
-                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                          : 'border-border bg-muted/30 text-foreground'
-                      }`}
-                    >
-                      <div className="text-[10px] uppercase text-muted-foreground">{m.label}</div>
-                      <div className="font-mono text-xs font-bold">
-                        {m.diff > 0 ? `+${m.diff}` : m.diff}h
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Sampled on the 18th of each month. Highlighted months reflect seasonal DST mismatches (e.g. 4h vs 5h).
-              </p>
-            </CardContent>
-          </Card>
+            )}
 
-          {/* Polite Call Window Strip */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Polite Calling Window (08:00–21:00 Both Cities)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {politeHours.length > 0 ? (
-                <p className="text-sm text-foreground">
-                  Best polite range in <strong>{city1.name}</strong>:{' '}
-                  <span className="font-mono">
-                    {String(politeHours[0]).padStart(2, '0')}:00–{String(politeHours[politeHours.length - 1] + 1).padStart(2, '0')}:00
-                  </span>{' '}
-                  ({politeHours.length} awake hours overlapping).
+            {activeTab === 'annual' && city1 && city2 && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-6 sm:grid-cols-12 gap-px bg-white/10 border border-white/10">
+                  {monthlyGaps.map((m) => {
+                    const shifted = Math.abs(m.diff - baseGap) > 0.01;
+                    return (
+                      <div
+                        key={m.label}
+                        className={`p-2 text-center ${
+                          shifted ? 'bg-amber-500/20 text-amber-200' : 'bg-neutral-950 text-white'
+                        }`}
+                      >
+                        <div className="text-[10px] uppercase text-neutral-400">{m.label}</div>
+                        <div className="mt-0.5 font-mono text-xs font-bold tabular-nums">
+                          {m.diff > 0 ? `+${m.diff}` : m.diff}h
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-neutral-400">
+                  Sampled on the 18th of each month in {refYear}. Highlighted months reflect seasonal DST mismatches (e.g. 4h vs 5h).
                 </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No shared 08:00–21:00 window — consider async voice notes or scheduling a brief edge-hour check-in.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+              </div>
+            )}
+          </div>
 
+          {city1 && city2 && (
+            <CockpitFooterBar
+              left={
+                <span>
+                  {city1.name} vs {city2.name} · IANA seasonal rules
+                </span>
+              }
+              right={
+                <Link
+                  href={`/meeting-planner/${city1.citySlug}/${city2.citySlug}`}
+                  className={COCKPIT_BTN_PRIMARY}
+                >
+                  Open Meeting Planner
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            />
+          )}
+        </CockpitFrame>
       </FocusToolShell>
     </main>
   );

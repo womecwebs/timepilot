@@ -18,8 +18,6 @@ import {
   buildJetLagIcs,
   getRouteFlightEstimate,
 } from '@/lib/jet-lag-plan';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { JetLagAffiliates } from '@/components/affiliate-cards';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
@@ -30,24 +28,32 @@ import {
 } from '@/components/ad-units';
 import {
   Plane,
-  Clock,
   Moon,
   Sun,
   EyeOff,
   Coffee,
   Utensils,
-  AlertTriangle,
   CheckCircle,
-  Lightbulb,
   ChevronRight,
   ArrowRight,
   Download,
-  CalendarDays,
-  Info,
   Image as ImageIcon,
 } from 'lucide-react';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { canonicalUrl } from '@/lib/seo-config';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_BTN_GHOST,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_CHIP_ACTIVE_CLS,
+} from '@/components/tool-cockpit';
 
 const BLOCK_STYLES: Record<
   CircadianBlock['type'],
@@ -55,27 +61,27 @@ const BLOCK_STYLES: Record<
 > = {
   seek_light: {
     badge: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-    border: 'border-amber-500/20',
+    border: 'border-amber-500/25',
     icon: Sun,
   },
   avoid_light: {
     badge: 'bg-neutral-500/10 text-neutral-300 border-neutral-500/30',
-    border: 'border-neutral-700/60',
+    border: 'border-white/15',
     icon: EyeOff,
   },
   sleep: {
     badge: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30',
-    border: 'border-indigo-500/20',
+    border: 'border-indigo-500/25',
     icon: Moon,
   },
   meal: {
     badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
-    border: 'border-emerald-500/20',
+    border: 'border-emerald-500/25',
     icon: Utensils,
   },
   caffeine_cutoff: {
     badge: 'bg-rose-500/10 text-rose-300 border-rose-500/30',
-    border: 'border-rose-500/20',
+    border: 'border-rose-500/25',
     icon: Coffee,
   },
 };
@@ -101,13 +107,12 @@ export default function JetLagCalculatorPage() {
   const [tripLengthMode, setTripLengthMode] = useState<TripLengthMode>('long');
   const [isReturnLeg, setIsReturnLeg] = useState<boolean>(false);
   const [icsStatus, setIcsStatus] = useState<string | null>(null);
-  const [hasCalculated, setHasCalculated] = useState<boolean>(true);
+  const [activeTab, setActiveTab] = useState<'route' | 'schedule' | 'tips'>('route');
   const [hydrated, setHydrated] = useState<boolean>(false);
 
   useEffect(() => {
     setHydrated(true);
-    const todayIso = new Date().toISOString().slice(0, 10);
-    setDepartureDate(todayIso);
+    setDepartureDate(new Date().toISOString().slice(0, 10));
   }, []);
 
   const effectiveDep = isReturnLeg ? arrivalCity : departureCity;
@@ -119,9 +124,9 @@ export default function JetLagCalculatorPage() {
   }, [effectiveDep, effectiveArr]);
 
   const result = useMemo(() => {
-    if (!hasCalculated || !effectiveDep || !effectiveArr || !hydrated) return null;
+    if (!effectiveDep || !effectiveArr || !hydrated) return null;
     return calculateJetLag(effectiveDep, effectiveArr, flightHours);
-  }, [hasCalculated, effectiveDep, effectiveArr, flightHours, hydrated]);
+  }, [effectiveDep, effectiveArr, flightHours, hydrated]);
 
   const pragmaticPlan = useMemo(() => {
     if (!result || !effectiveDep || !effectiveArr) return [];
@@ -144,12 +149,6 @@ export default function JetLagCalculatorPage() {
     );
   }, [effectiveDep, effectiveArr, departureDate, hydrated]);
 
-  const handleCalculate = () => {
-    if (!departureCity || !arrivalCity) return;
-    setHasCalculated(true);
-    setIcsStatus(null);
-  };
-
   const applyQuickRoute = (fromId: string, toId: string) => {
     const fromCity = cities.find((c) => c.id === fromId) ?? null;
     const toCity = cities.find((c) => c.id === toId) ?? null;
@@ -158,7 +157,6 @@ export default function JetLagCalculatorPage() {
     if (fromCity && toCity) {
       setFlightHours(getRouteFlightEstimate(fromCity, toCity).estimatedFlightHours);
     }
-    setHasCalculated(true);
     setIcsStatus(null);
   };
 
@@ -250,18 +248,11 @@ export default function JetLagCalculatorPage() {
     setIcsStatus('Mobile dark PNG cheat-sheet downloaded.');
   };
 
-  const severityColors = {
-    none: 'bg-emerald-500',
-    mild: 'bg-amber-400',
-    moderate: 'bg-orange-500',
-    severe: 'bg-red-500',
-  };
-
   const severityLabels = {
     none: 'No Jet Lag',
-    mild: 'Mild Jet Lag',
-    moderate: 'Moderate Jet Lag',
-    severe: 'Severe Jet Lag',
+    mild: 'Mild',
+    moderate: 'Moderate',
+    severe: 'Severe',
   };
 
   return (
@@ -277,7 +268,6 @@ export default function JetLagCalculatorPage() {
           'Downloadable dark mobile PNG cheat-sheet',
         ]}
       />
-      {/* Editorial Dark-First Hero Header */}
       <header className="relative w-full overflow-hidden border-b border-neutral-800 bg-neutral-950">
         <img
           src="/images/features/circadian-cabin.jpg"
@@ -341,502 +331,298 @@ export default function JetLagCalculatorPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="jet-lag-calculator" />}
       >
+        <CockpitFrame>
+          <CockpitHeader
+            title="Jet Lag Recovery Console"
+            meta={
+              effectiveDep && effectiveArr
+                ? `${effectiveDep.name} → ${effectiveArr.name} · ${Math.abs(signedDiff).toFixed(1)}h ${signedDiff >= 0 ? 'East' : 'West'}`
+                : 'Circadian adaptation planner'
+            }
+            actions={
+              <div className="flex items-center gap-1 border border-white/15 bg-neutral-950 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setIsReturnLeg(false)}
+                  className={`px-2.5 py-1 transition-colors ${!isReturnLeg ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'}`}
+                >
+                  Outbound
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReturnLeg(true)}
+                  className={`px-2.5 py-1 transition-colors ${isReturnLeg ? 'bg-white text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'}`}
+                >
+                  Return Leg
+                </button>
+              </div>
+            }
+          />
 
-      {/* Calculator Card */}
-      <Card className="mb-10 border-neutral-200 dark:border-neutral-800">
-        <CardHeader>
-          <CardTitle>Plan Your Route</CardTitle>
-          <CardDescription>
-            Choose your departure and destination cities, date, chronotype, and trip length.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Quick Pick Routes & Round-Trip Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground mr-1">
-                Quick routes:
-              </span>
+          <CockpitSubBar>
+            <CockpitTabs
+              ariaLabel="Jet lag views"
+              active={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: 'route', label: 'Route & Plan' },
+                { id: 'schedule', label: 'Day-by-Day', count: pragmaticPlan.length },
+                { id: 'tips', label: 'Tips & Wellness' },
+              ]}
+            />
+            <div className="flex flex-wrap gap-1">
               {QUICK_ROUTES.map((route) => (
                 <button
                   key={route.label}
                   type="button"
                   onClick={() => applyQuickRoute(route.from, route.to)}
-                  className="rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-100/80 dark:bg-neutral-900/80 px-2.5 py-1 text-xs font-medium hover:border-foreground transition-colors"
+                  className={COCKPIT_CHIP_CLS}
                 >
                   {route.label}
                 </button>
               ))}
             </div>
-            <div className="inline-flex border border-border bg-muted/40 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setIsReturnLeg(false)}
-                className={`px-2.5 py-1 font-medium transition-colors ${!isReturnLeg ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                Outbound
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsReturnLeg(true)}
-                className={`px-2.5 py-1 font-medium transition-colors ${isReturnLeg ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                Return Leg
-              </button>
-            </div>
-          </div>
+          </CockpitSubBar>
 
-          {/* Route Pickers */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 items-start">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Departure City</label>
-              <CitySearch
-                placeholder="Where are you flying from?"
-                redirectOnClick={false}
-                onSelect={(city) => {
-                  setDepartureCity(city);
-                  if (arrivalCity) {
-                    setFlightHours(getRouteFlightEstimate(city, arrivalCity).estimatedFlightHours);
-                  }
-                  setIcsStatus(null);
-                }}
-                className="w-full"
-              />
-              {departureCity && (
-                <div className="text-xs text-muted-foreground" suppressHydrationWarning>
-                  {departureCity.name}, {departureCity.country} ·{' '}
-                  {hydrated
-                    ? `${getTimezoneAbbreviation(departureCity.timezone)} (${getTimezoneOffsetString(departureCity.timezone)})`
-                    : departureCity.timezone}
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-center md:pt-7">
-              <Button
-                variant="outline"
-                size="icon"
-                type="button"
-                onClick={swapCities}
-                aria-label="Swap departure and arrival cities"
-              >
-                <ArrowRight className="h-4 w-4 md:rotate-0 rotate-90" />
-              </Button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Arrival City</label>
-              <CitySearch
-                placeholder="Where are you flying to?"
-                redirectOnClick={false}
-                onSelect={(city) => {
-                  setArrivalCity(city);
-                  if (departureCity) {
-                    setFlightHours(getRouteFlightEstimate(departureCity, city).estimatedFlightHours);
-                  }
-                  setIcsStatus(null);
-                }}
-                className="w-full"
-              />
-              {arrivalCity && (
-                <div className="text-xs text-muted-foreground" suppressHydrationWarning>
-                  {arrivalCity.name}, {arrivalCity.country} ·{' '}
-                  {hydrated
-                    ? `${getTimezoneAbbreviation(arrivalCity.timezone)} (${getTimezoneOffsetString(arrivalCity.timezone)})`
-                    : arrivalCity.timezone}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Date + Flight Duration */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label htmlFor="jet-lag-date" className="text-sm font-medium flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                Departure Date
-              </label>
-              <input
-                id="jet-lag-date"
-                type="date"
-                value={departureDate}
-                onChange={(e) => {
-                  setDepartureDate(e.target.value);
-                  setIcsStatus(null);
-                }}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label htmlFor="jet-lag-duration" className="text-sm font-medium">
-                  Estimated Flight Duration
-                </label>
-                <span className="text-sm font-mono font-semibold">{flightHours}h</span>
+          <div className="p-4 space-y-4">
+            {icsStatus && (
+              <div className="border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                {icsStatus}
               </div>
-              <input
-                id="jet-lag-duration"
-                type="range"
-                min="1"
-                max="20"
-                step="0.5"
-                value={flightHours}
-                onChange={(e) => setFlightHours(parseFloat(e.target.value))}
-                className="w-full accent-foreground"
-              />
-              {routeEstimate && (
-                <p className="text-xs text-muted-foreground">
-                  Great-circle distance: {routeEstimate.distanceKm.toLocaleString()} km (
-                  {routeEstimate.distanceMiles.toLocaleString()} mi) · typical nonstop ~
-                  {routeEstimate.estimatedFlightHours}h
-                </p>
-              )}
-            </div>
-          </div>
+            )}
 
-          {/* Chronotype & Trip Length */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <span className="text-sm font-medium block">Your Sleep Chronotype</span>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'early', label: 'Early Bird', sub: '6 AM – 10 PM' },
-                    { id: 'normal', label: 'Normal', sub: '7 AM – 11 PM' },
-                    { id: 'late', label: 'Night Owl', sub: '8:30 AM – 12:30' },
-                  ] as const
-                ).map((item) => {
-                  const active = chronotype === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setChronotype(item.id);
+            {activeTab === 'route' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-end">
+                  <div>
+                    <CockpitFieldLabel>Departure City</CockpitFieldLabel>
+                    <CitySearch
+                      variant="cockpit"
+                      placeholder={departureCity ? departureCity.name : 'Departure city...'}
+                      redirectOnClick={false}
+                      onSelect={(city) => {
+                        setDepartureCity(city);
+                        if (arrivalCity) setFlightHours(getRouteFlightEstimate(city, arrivalCity).estimatedFlightHours);
                         setIcsStatus(null);
                       }}
-                      className={`rounded-md border px-2.5 py-2 text-left transition-colors ${
-                        active
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-neutral-200 dark:border-neutral-800 bg-muted/40 hover:border-neutral-400 dark:hover:border-neutral-600'
-                      }`}
-                    >
-                      <div className="text-xs font-semibold">{item.label}</div>
-                      <div
-                        className={`text-[11px] ${
-                          active ? 'text-background/80' : 'text-muted-foreground'
-                        }`}
-                      >
-                        {item.sub}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-sm font-medium block">Trip Length Strategy</span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTripLengthMode('short');
-                    setIcsStatus(null);
-                  }}
-                  className={`rounded-md border px-3 py-2 text-left transition-colors ${
-                    tripLengthMode === 'short'
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-neutral-200 dark:border-neutral-800 bg-muted/40 hover:border-neutral-400 dark:hover:border-neutral-600'
-                  }`}
-                >
-                  <div className="text-xs font-semibold">Short Trip (≤ 4 days)</div>
-                  <div
-                    className={`text-[11px] ${
-                      tripLengthMode === 'short' ? 'text-background/80' : 'text-muted-foreground'
-                    }`}
-                  >
-                    Stay closer to home clock
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTripLengthMode('long');
-                    setIcsStatus(null);
-                  }}
-                  className={`rounded-md border px-3 py-2 text-left transition-colors ${
-                    tripLengthMode === 'long'
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-neutral-200 dark:border-neutral-800 bg-muted/40 hover:border-neutral-400 dark:hover:border-neutral-600'
-                  }`}
-                >
-                  <div className="text-xs font-semibold">Long Trip (≥ 5 days)</div>
-                  <div
-                    className={`text-[11px] ${
-                      tripLengthMode === 'long' ? 'text-background/80' : 'text-muted-foreground'
-                    }`}
-                  >
-                    Gradual pre-flight shift
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <Button
-            onClick={handleCalculate}
-            disabled={!departureCity || !arrivalCity}
-            className="w-full"
-          >
-            <Moon className="mr-2 h-4 w-4" />
-            Update Recovery Plan
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Assessment & Pragmatic Timeline */}
-      {result && departureCity && arrivalCity && (
-        <div className="space-y-6 mb-12">
-          {/* Severity Summary */}
-          <Card className="border-neutral-300 dark:border-neutral-700">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div>
-                <CardTitle>Jet Lag Assessment</CardTitle>
-                <CardDescription>
-                  {effectiveDep?.name} → {effectiveArr?.name} ·{' '}
-                  {signedDiff === 0
-                    ? 'same UTC offset'
-                    : `${Math.abs(signedDiff).toFixed(1)}h ${
-                        signedDiff > 0 ? 'eastward (advance)' : 'westward (delay)'
-                      }`}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={handleDownloadCheatSheetPng} variant="outline" size="sm">
-                  <ImageIcon className="mr-2 h-4 w-4" />
-                  Save PNG Card
-                </Button>
-                <Button onClick={handleDownloadIcs} variant="outline" size="sm">
-                  <Download className="mr-2 h-4 w-4" />
-                  Download .ics Schedule
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {icsStatus && (
-                <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-                  {icsStatus}
-                </div>
-              )}
-              <div className="border border-border bg-muted/30 px-4 py-3 text-xs text-foreground">
-                <strong>In-flight sleep cue:</strong>{' '}
-                {signedDiff > 2
-                  ? `Flying east (${effectiveDep?.name} → ${effectiveArr?.name}): sleep during the first half of the flight, dim screens, then seek bright light on morning arrival.`
-                  : signedDiff < -2
-                    ? `Flying west (${effectiveDep?.name} → ${effectiveArr?.name}): stay awake during the first half of the flight, delay sleep toward destination bedtime.`
-                    : 'Minimal timezone shift — sleep according to your normal local bedtime.'}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                <div className="flex items-center gap-3 p-4 rounded-lg bg-muted/50 border border-border">
-                  {result.severity === 'none' ? (
-                    <CheckCircle className="h-8 w-8 text-emerald-500 shrink-0" />
-                  ) : (
-                    <AlertTriangle
-                      className={`h-8 w-8 shrink-0 ${
-                        result.severity === 'mild'
-                          ? 'text-amber-400'
-                          : result.severity === 'moderate'
-                          ? 'text-orange-500'
-                          : 'text-red-500'
-                      }`}
                     />
-                  )}
+                    {departureCity && (
+                      <div className="mt-1 font-mono text-[10px] text-neutral-500" suppressHydrationWarning>
+                        {hydrated ? `${getTimezoneAbbreviation(departureCity.timezone)} · ${getTimezoneOffsetString(departureCity.timezone)}` : departureCity.timezone}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex justify-center md:pb-5">
+                    <button
+                      type="button"
+                      onClick={swapCities}
+                      aria-label="Swap departure and arrival cities"
+                      className={`${COCKPIT_BTN_GHOST} w-9 px-0`}
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                   <div>
-                    <div className="text-lg font-bold">{severityLabels[result.severity]}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {tripLengthMode === 'short' ? 'Short-trip anchor mode' : 'Full adaptation mode'}
-                    </div>
+                    <CockpitFieldLabel>Arrival City</CockpitFieldLabel>
+                    <CitySearch
+                      variant="cockpit"
+                      placeholder={arrivalCity ? arrivalCity.name : 'Arrival city...'}
+                      redirectOnClick={false}
+                      onSelect={(city) => {
+                        setArrivalCity(city);
+                        if (departureCity) setFlightHours(getRouteFlightEstimate(departureCity, city).estimatedFlightHours);
+                        setIcsStatus(null);
+                      }}
+                    />
+                    {arrivalCity && (
+                      <div className="mt-1 font-mono text-[10px] text-neutral-500" suppressHydrationWarning>
+                        {hydrated ? `${getTimezoneAbbreviation(arrivalCity.timezone)} · ${getTimezoneOffsetString(arrivalCity.timezone)}` : arrivalCity.timezone}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
-                  <div className="text-2xl font-bold font-mono">{result.timezoneCrossed}</div>
-                  <div className="text-xs text-muted-foreground">Time Zones Crossed</div>
-                </div>
-
-                <div className="text-center p-4 rounded-lg bg-muted/50 border border-border">
-                  <div className="text-2xl font-bold font-mono">
-                    {tripLengthMode === 'short' ? 'Minimal shift' : `${result.recoveryDays}d`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-white/10 pt-3">
+                  <div>
+                    <CockpitFieldLabel htmlFor="jet-lag-date">Departure Date</CockpitFieldLabel>
+                    <input
+                      id="jet-lag-date"
+                      type="date"
+                      value={departureDate}
+                      onChange={(e) => {
+                        setDepartureDate(e.target.value);
+                        setIcsStatus(null);
+                      }}
+                      className={`${COCKPIT_INPUT_CLS} font-mono`}
+                    />
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {tripLengthMode === 'short' ? 'Preserves return home' : 'Estimated Recovery'}
+                  <div>
+                    <CockpitFieldLabel htmlFor="jet-lag-duration">
+                      Flight Duration · {flightHours}h
+                    </CockpitFieldLabel>
+                    <input
+                      id="jet-lag-duration"
+                      type="range"
+                      min="1"
+                      max="20"
+                      step="0.5"
+                      value={flightHours}
+                      onChange={(e) => setFlightHours(parseFloat(e.target.value))}
+                      className="mt-2.5 w-full accent-white"
+                    />
                   </div>
-                </div>
-              </div>
-
-              {/* Severity Bar */}
-              <div>
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
-                  <span>None</span>
-                  <span>Mild</span>
-                  <span>Moderate</span>
-                  <span>Severe</span>
-                </div>
-                <div className="h-2.5 rounded-full bg-muted relative overflow-hidden">
-                  <div
-                    className={`absolute left-0 top-0 bottom-0 rounded-full transition-all ${
-                      severityColors[result.severity]
-                    }`}
-                    style={{
-                      width:
-                        result.severity === 'none'
-                          ? '10%'
-                          : result.severity === 'mild'
-                          ? '35%'
-                          : result.severity === 'moderate'
-                          ? '65%'
-                          : '100%',
-                    }}
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Visual Day-by-Day Circadian Timeline */}
-          <Card className="border-neutral-200 dark:border-neutral-800">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-muted-foreground" />
-                Day-by-Day Schedule ({departureDate})
-              </CardTitle>
-              <CardDescription>
-                Tailored to{' '}
-                <strong className="text-foreground">
-                  {chronotype === 'early'
-                    ? 'Early Bird'
-                    : chronotype === 'late'
-                    ? 'Night Owl'
-                    : 'Normal'}
-                </strong>{' '}
-                sleep timing in{' '}
-                <strong className="text-foreground">
-                  {tripLengthMode === 'short' ? 'short trip (≤ 4 days)' : 'long trip (≥ 5 days)'}
-                </strong>{' '}
-                mode.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {pragmaticPlan.map((day) => (
-                <div
-                  key={`${day.dayIndex}-${day.isoDate}`}
-                  className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/60 p-4 sm:p-5 space-y-4"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-                    <div>
-                      <span className="text-base font-bold">{day.dayLabel}</span>
-                      <span className="ml-2 text-xs font-mono text-muted-foreground">
-                        {day.isoDate}
-                      </span>
-                    </div>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Clock anchor: {day.timezoneLabel}
-                    </span>
-                  </div>
-
-                  <p className="text-sm text-muted-foreground">{day.summary}</p>
-
-                  {day.cabinTip && (
-                    <div className="rounded-md border border-neutral-700/60 bg-neutral-900/90 px-3.5 py-2.5 text-xs text-neutral-300 flex items-start gap-2.5">
-                      <Plane className="h-4 w-4 text-neutral-400 shrink-0 mt-0.5" />
-                      <span>
-                        <strong className="text-white">Cabin window shade note:</strong>{' '}
-                        {day.cabinTip}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {day.blocks.map((block, idx) => {
-                      const style = BLOCK_STYLES[block.type];
-                      const Icon = style.icon;
-                      return (
-                        <div
-                          key={`${block.type}-${idx}`}
-                          className={`rounded-md border p-3 bg-background/60 ${style.border}`}
+                  <div>
+                    <CockpitFieldLabel>Chronotype</CockpitFieldLabel>
+                    <div className="flex gap-1">
+                      {(['early', 'normal', 'late'] as const).map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setChronotype(id)}
+                          className={`flex-1 justify-center capitalize ${chronotype === id ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}`}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${style.badge}`}
-                            >
-                              <Icon className="h-3 w-3" />
+                          {id === 'early' ? 'Early' : id === 'late' ? 'Owl' : 'Std'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <CockpitFieldLabel>Trip Length</CockpitFieldLabel>
+                    <div className="flex gap-1">
+                      {[
+                        { id: 'short', label: '≤4d' },
+                        { id: 'long', label: '≥5d' },
+                      ].map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setTripLengthMode(m.id as TripLengthMode)}
+                          className={`flex-1 justify-center ${tripLengthMode === m.id ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {result && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-white/10 border border-white/10">
+                      <div className="bg-neutral-900/50 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-neutral-500">Severity</div>
+                        <div className="mt-1 text-xl font-bold text-white">{severityLabels[result.severity]}</div>
+                        <div className="text-[11px] text-neutral-400">
+                          {tripLengthMode === 'short' ? 'Anchor to home' : 'Full adaptation'}
+                        </div>
+                      </div>
+                      <div className="bg-neutral-900/50 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-neutral-500">Zones Crossed</div>
+                        <div className="mt-1 font-mono text-xl font-bold text-white tabular-nums">{result.timezoneCrossed}</div>
+                        <div className="text-[11px] text-neutral-400">
+                          {routeEstimate ? `${routeEstimate.distanceKm.toLocaleString()} km` : 'Great circle'}
+                        </div>
+                      </div>
+                      <div className="bg-neutral-900/50 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-neutral-500">Recovery</div>
+                        <div className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
+                          {tripLengthMode === 'short' ? 'Minimal' : `~${result.recoveryDays}d`}
+                        </div>
+                        <div className="text-[11px] text-neutral-400">
+                          {signedDiff > 0 ? 'Eastbound advance' : signedDiff < 0 ? 'Westbound delay' : 'Same offset'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border border-white/10 bg-neutral-900/40 px-3.5 py-2.5 text-xs text-neutral-300">
+                      <strong className="text-white">In-flight sleep cue:</strong>{' '}
+                      {signedDiff > 2
+                        ? `Flying east (${effectiveDep?.name} → ${effectiveArr?.name}): sleep during the first half of the flight, dim screens, then seek bright light on morning arrival.`
+                        : signedDiff < -2
+                          ? `Flying west (${effectiveDep?.name} → ${effectiveArr?.name}): stay awake during the first half of the flight, delay sleep toward destination bedtime.`
+                          : 'Minimal timezone shift — sleep according to your normal local bedtime.'}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'schedule' && (
+              <div className="space-y-3">
+                {pragmaticPlan.map((day) => (
+                  <div key={`${day.dayIndex}-${day.isoDate}`} className="border border-white/10 bg-neutral-900/30 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                      <div>
+                        <span className="text-sm font-semibold text-white">{day.dayLabel}</span>
+                        <span className="ml-2 font-mono text-[11px] text-neutral-500">{day.isoDate}</span>
+                      </div>
+                      <span className="font-mono text-[10px] text-neutral-400">Anchor: {day.timezoneLabel}</span>
+                    </div>
+                    <p className="text-xs text-neutral-400">{day.summary}</p>
+                    {day.cabinTip && (
+                      <div className="flex items-start gap-2 border border-white/10 bg-neutral-950 px-3 py-2 text-[11px] text-neutral-300">
+                        <Plane className="h-3.5 w-3.5 shrink-0 text-neutral-400 mt-0.5" />
+                        <span>{day.cabinTip}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {day.blocks.map((block, idx) => {
+                        const style = BLOCK_STYLES[block.type];
+                        const Icon = style.icon;
+                        return (
+                          <div key={`${block.type}-${idx}`} className={`border bg-neutral-950 p-2.5 ${style.border}`}>
+                            <span className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-medium ${style.badge}`}>
+                              <Icon className="h-2.5 w-2.5" />
                               {block.label}
                             </span>
+                            <div className="mt-1.5 font-mono text-[11px] font-semibold text-white">{block.window}</div>
+                            <p className="mt-0.5 text-[11px] text-neutral-400 leading-relaxed">{block.tip}</p>
                           </div>
-                          <div className="text-xs font-mono font-semibold mb-1">{block.window}</div>
-                          <p className="text-xs text-muted-foreground leading-relaxed">{block.tip}</p>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-
-              {/* Honest Non-Medical Disclaimer */}
-              <div className="rounded-md border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground flex items-start gap-2.5">
-                <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Wellness disclaimer:</strong> This schedule provides general circadian
-                  lifestyle guidance (light exposure, meal timing, sleep hygiene, and caffeine
-                  cutoffs). It is not medical advice and does not prescribe supplements or
-                  medications. Consult a healthcare professional before using melatonin or sleep
-                  aids.
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Practical Tips */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Lightbulb className="h-5 w-5 text-amber-400" />
-                Additional Route Tips
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-3 text-sm">
-                {result.recommendations.map((rec, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <CheckCircle className="h-4 w-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                    <span>{rec}</span>
-                  </li>
                 ))}
-              </ul>
-            </CardContent>
-          </Card>
+              </div>
+            )}
 
-          {/* Quick Links */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Link href="/arrival-time-calculator">
-              <Button variant="outline" className="w-full">
-                <Clock className="mr-2 h-4 w-4" />
-                Calculate Multi-Leg Arrival Time
-              </Button>
-            </Link>
-            <Link href={`/time-difference/${departureCity.citySlug}/${arrivalCity.citySlug}`}>
-              <Button variant="outline" className="w-full">
-                <Sun className="mr-2 h-4 w-4" />
-                Compare {departureCity.name} &amp; {arrivalCity.name}
-              </Button>
-            </Link>
+            {activeTab === 'tips' && result && (
+              <div className="space-y-3">
+                <ul className="divide-y divide-white/5 border border-white/10 bg-neutral-900/30 px-4">
+                  {result.recommendations.map((rec, i) => (
+                    <li key={i} className="flex items-start gap-2.5 py-2.5 text-xs text-neutral-200">
+                      <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <span>{rec}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="border border-white/10 bg-neutral-900/40 px-3.5 py-2.5 text-[11px] text-neutral-400">
+                  <strong className="text-neutral-200">Wellness disclaimer:</strong> General circadian lifestyle guidance (light, meals, sleep hygiene, caffeine cutoffs). Not medical advice.
+                </p>
+              </div>
+            )}
           </div>
-        </div>
-      )}
 
+          <CockpitFooterBar
+            left={
+              <span>
+                {pragmaticPlan.length} recovery days · {isReturnLeg ? 'Return leg' : 'Outbound'}
+              </span>
+            }
+            right={
+              <>
+                <button type="button" onClick={handleDownloadCheatSheetPng} className={COCKPIT_BTN_GHOST}>
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  PNG Card
+                </button>
+                <button type="button" onClick={handleDownloadIcs} className={COCKPIT_BTN_PRIMARY}>
+                  <Download className="h-3.5 w-3.5" />
+                  Export .ics
+                </button>
+              </>
+            }
+          />
+        </CockpitFrame>
       </FocusToolShell>
     </main>
   );

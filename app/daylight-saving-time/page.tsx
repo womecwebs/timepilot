@@ -1,13 +1,11 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { cities, City } from '@/lib/timezone-data';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { cities } from '@/lib/timezone-data';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   SunDim,
   ArrowRight,
   ArrowLeft,
-  Clock,
   Globe,
   Info,
 } from 'lucide-react';
@@ -31,7 +29,6 @@ const dstSchedules = [
     end: 'First Sunday in November',
     countries: ['United States', 'Canada'],
     cities: ['new-york', 'los-angeles', 'toronto', 'vancouver'],
-    direction: 'forward',
   },
   {
     region: 'European Union & UK',
@@ -39,7 +36,6 @@ const dstSchedules = [
     end: 'Last Sunday in October',
     countries: ['United Kingdom', 'France', 'Germany', 'Spain', 'Italy', 'Netherlands'],
     cities: ['london', 'paris', 'berlin', 'madrid', 'rome', 'amsterdam'],
-    direction: 'forward',
   },
   {
     region: 'Australia (Most States)',
@@ -47,7 +43,6 @@ const dstSchedules = [
     end: 'First Sunday in April',
     countries: ['Australia'],
     cities: ['sydney', 'melbourne'],
-    direction: 'forward',
   },
   {
     region: 'Israel',
@@ -55,7 +50,6 @@ const dstSchedules = [
     end: 'Last Sunday in October',
     countries: ['Israel'],
     cities: ['tel-aviv'],
-    direction: 'forward',
   },
   {
     region: 'Egypt',
@@ -63,7 +57,6 @@ const dstSchedules = [
     end: 'Last Thursday in October',
     countries: ['Egypt'],
     cities: ['cairo'],
-    direction: 'forward',
   },
 ];
 
@@ -137,118 +130,97 @@ export default function DaylightSavingTimePage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="daylight-saving-time" />}
       >
-      <div className="max-w-4xl mx-auto">
-        <DstCountdownStrip />
-      </div>
+        <div className="space-y-6">
+          <DstCountdownStrip />
 
-      <div className="max-w-4xl mx-auto mb-10 rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-sm font-semibold">Track exact mismatch weeks &amp; recurring calls</div>
-          <p className="text-xs text-muted-foreground">
-            Open the interactive DST Mismatch Radar for a 12-month divergence bar, regional countdowns, and .ics calendar reminders.
-          </p>
-        </div>
-        <Link
-          href="/tools/dst-mismatch-radar"
-          className="inline-flex items-center justify-center rounded-md bg-foreground px-4 py-2 text-xs font-semibold text-background whitespace-nowrap hover:opacity-90 transition-opacity"
-        >
-          Open DST Mismatch Radar →
-        </Link>
-      </div>
-
-      {/* DST Regions */}
-      <div className="max-w-4xl mx-auto mb-12">
-        <h2 className="text-2xl font-bold mb-6">DST Schedules by Region</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {dstSchedules.map((schedule) => (
-            <Card key={schedule.region}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Globe className="h-5 w-5 text-primary" />
-                  {schedule.region}
-                </CardTitle>
-                <CardDescription>
-                  {schedule.countries.join(', ')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30">
-                    <div className="text-xs text-muted-foreground mb-1">Spring Forward</div>
-                    <div className="font-semibold">{schedule.start}</div>
-                    <div className="flex items-center text-xs text-green-600 mt-1">
-                      <ArrowRight className="h-3 w-3 mr-1" />
-                      Clocks +1 hour
+          {/* Regional Schedules inside monochrome hairline grid */}
+          <div className="rounded-none border border-white/15 bg-neutral-950 text-white overflow-hidden">
+            <div className="flex items-center justify-between border-b border-white/10 bg-neutral-900/60 px-4 py-2.5">
+              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                <Globe className="h-3.5 w-3.5 text-neutral-400" />
+                DST Schedules by Region
+              </h2>
+              <span className="font-mono text-[11px] text-neutral-500">5 rules</span>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10">
+              {dstSchedules.map((schedule) => (
+                <div key={schedule.region} className="bg-neutral-950 p-4 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">{schedule.region}</h3>
+                    <p className="text-[11px] text-neutral-500">{schedule.countries.join(', ')}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="border border-emerald-500/25 bg-emerald-500/10 p-2.5">
+                      <div className="text-[10px] uppercase text-emerald-300/80">Spring Forward</div>
+                      <div className="mt-0.5 text-xs font-semibold text-white">{schedule.start}</div>
+                      <div className="mt-1 flex items-center text-[10px] font-mono text-emerald-300">
+                        <ArrowRight className="mr-1 h-3 w-3" />
+                        +1 hour
+                      </div>
+                    </div>
+                    <div className="border border-amber-500/25 bg-amber-500/10 p-2.5">
+                      <div className="text-[10px] uppercase text-amber-300/80">Fall Back</div>
+                      <div className="mt-0.5 text-xs font-semibold text-white">{schedule.end}</div>
+                      <div className="mt-1 flex items-center text-[10px] font-mono text-amber-300">
+                        <ArrowLeft className="mr-1 h-3 w-3" />
+                        -1 hour
+                      </div>
                     </div>
                   </div>
-                  <div className="p-3 rounded-lg bg-orange-500/10 border border-orange-500/30">
-                    <div className="text-xs text-muted-foreground mb-1">Fall Back</div>
-                    <div className="font-semibold">{schedule.end}</div>
-                    <div className="flex items-center text-xs text-orange-600 mt-1">
-                      <ArrowLeft className="h-3 w-3 mr-1" />
-                      Clocks -1 hour
-                    </div>
+                  <div className="flex flex-wrap gap-1">
+                    {schedule.cities.map((cityId) => {
+                      const city = cities.find((c) => c.id === cityId);
+                      if (!city) return null;
+                      return (
+                        <Link
+                          key={city.id}
+                          href={`/clock/${city.citySlug}`}
+                          className="border border-white/15 bg-neutral-900 px-2 py-0.5 text-[10px] text-neutral-300 hover:border-white/40 hover:text-white"
+                        >
+                          {city.name}
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
 
-                {/* Cities */}
-                <div className="flex flex-wrap gap-2">
-                  {schedule.cities.map((cityId) => {
-                    const city = cities.find((c) => c.id === cityId);
-                    if (!city) return null;
-                    return (
-                      <Link
-                        key={city.id}
-                        href={`/clock/${city.citySlug}`}
-                        className="text-xs hover:underline"
-                      >
-                        <Badge variant="outline">{city.name}</Badge>
-                      </Link>
-                    );
-                  })}
+          <AdBanner320x100 startIndex={1} />
+
+          {/* No DST Countries inside monochrome hairline grid */}
+          <div className="rounded-none border border-white/15 bg-neutral-950 text-white overflow-hidden">
+            <div className="border-b border-white/10 bg-neutral-900/60 px-4 py-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                Regions Without DST
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-white/10">
+              {noDSTCountries.map((group) => (
+                <div key={group.region} className="bg-neutral-950 p-4 space-y-2.5">
+                  <h3 className="text-sm font-semibold text-white">{group.region}</h3>
+                  <p className="text-[11px] text-neutral-400">{group.countries.join(', ')}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {group.cities.map((cityId) => {
+                      const city = cities.find((c) => c.id === cityId);
+                      if (!city) return null;
+                      return (
+                        <Link
+                          key={city.id}
+                          href={`/clock/${city.citySlug}`}
+                          className="border border-white/15 bg-neutral-900 px-2 py-0.5 text-[10px] text-neutral-300 hover:border-white/40 hover:text-white"
+                        >
+                          {city.name}
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
-
-      <AdBanner320x100 startIndex={1} className="my-10" />
-
-      {/* No DST Countries */}
-      <div className="max-w-4xl mx-auto mb-12">
-        <h2 className="text-2xl font-bold mb-6">Countries Without DST</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {noDSTCountries.map((group) => (
-            <Card key={group.region}>
-              <CardHeader>
-                <CardTitle>{group.region}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {group.countries.join(', ')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {group.cities.map((cityId) => {
-                    const city = cities.find((c) => c.id === cityId);
-                    if (!city) return null;
-                    return (
-                      <Link
-                        key={city.id}
-                        href={`/clock/${city.citySlug}`}
-                        className="text-xs"
-                      >
-                        <Badge variant="secondary">{city.name}</Badge>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-
       </FocusToolShell>
     </main>
   );

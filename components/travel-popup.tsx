@@ -105,7 +105,7 @@ export function TravelPopup() {
 
         <div className="absolute bottom-2.5 left-4 right-10">
           <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-300">
-            Travel Quick Picks · Partner Links
+            Travel Quick Picks
           </p>
           <h2 className="text-base font-bold leading-tight text-white">
             Planning a trip soon?

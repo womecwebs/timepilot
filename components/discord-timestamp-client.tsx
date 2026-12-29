@@ -23,6 +23,20 @@ import {
 } from '@/lib/user-pins';
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { trackEvent } from '@/lib/analytics';
+import {
+  COCKPIT_BTN_GHOST,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_SELECT_CLS,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  CockpitFormatToggle,
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+} from '@/components/tool-cockpit';
 
 function getDatePartsInZone(date: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -43,6 +57,7 @@ function getDatePartsInZone(date: Date, timezone: string) {
 }
 
 type SeriesInterval = 'daily' | 'weekly' | 'biweekly';
+type DiscordTab = 'tags' | 'composer' | 'series';
 
 export function DiscordTimestampClient() {
   const [timezone, setTimezone] = useState('UTC');
@@ -55,12 +70,11 @@ export function DiscordTimestampClient() {
   const [clockFormat, setClockFormat] = useState<ClockFormat>('24h');
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DiscordTab>('tags');
 
-  // Bulk series generator
   const [seriesInterval, setSeriesInterval] = useState<SeriesInterval>('weekly');
   const [seriesCount, setSeriesCount] = useState<number>(4);
 
-  // Local templates (up to 5)
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [templateName, setTemplateName] = useState('');
 
@@ -271,68 +285,50 @@ export function DiscordTimestampClient() {
   };
 
   const resetToNow = () => {
-    const now = new Date();
-    const parts = getDatePartsInZone(now, timezone);
+    const parts = getDatePartsInZone(new Date(), timezone);
     setDateStr(parts.dateStr);
     setTimeStr(parts.timeStr);
     setUnixRaw('');
   };
 
   return (
-    <div className="space-y-6">
-      {/* Controls Card */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Set date, time &amp; timezone
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Discord automatically converts every tag below into each viewer’s local clock.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Preview clock format"
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1"
-            >
-              {(['12h', '24h'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setClockFormat(mode);
-                    localStorageAdapter.savePreferences({ clockFormat: mode });
-                  }}
-                  aria-pressed={clockFormat === mode}
-                  className={`rounded px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors ${
-                    clockFormat === mode
-                      ? 'bg-foreground text-background'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={resetToNow}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-            >
+    <CockpitFrame>
+      <CockpitHeader
+        title="Discord Timestamp Generator"
+        meta={
+          <span className="font-mono tabular-nums">
+            Unix {unixSeconds} · {timezone}
+          </span>
+        }
+        actions={
+          <>
+            <CockpitFormatToggle
+              value={clockFormat}
+              onChange={(mode) => {
+                setClockFormat(mode);
+                localStorageAdapter.savePreferences({ clockFormat: mode });
+              }}
+            />
+            <button type="button" onClick={resetToNow} className={COCKPIT_BTN_GHOST}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Now
             </button>
-            <SaveToDashboardLink href="/dashboard/discord" />
-          </div>
-        </div>
+            <button
+              type="button"
+              onClick={() => handleCopy(String(unixSeconds), 'unix', 'Unix timestamp')}
+              className={COCKPIT_BTN_PRIMARY}
+            >
+              {copiedKey === 'unix' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              Copy Unix
+            </button>
+            <SaveToDashboardLink href="/dashboard/discord" label="Dashboard" />
+          </>
+        }
+      />
 
-        {/* Quick Time Chips */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Quick jump:
-          </span>
+      {/* Quick Jump Strip + View Tabs */}
+      <CockpitSubBar>
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             ['+15m', '+15m'],
             ['+1h', '+1h'],
@@ -345,121 +341,87 @@ export function DiscordTimestampClient() {
               key={id}
               type="button"
               onClick={() => applyQuickChip(id)}
-              className="border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+              className={COCKPIT_CHIP_CLS}
             >
               {label}
             </button>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="dc-date" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Date
-            </label>
-            <input
-              id="dc-date"
-              type="date"
-              value={dateStr}
-              onChange={(e) => {
-                setUnixRaw('');
-                setDateStr(e.target.value);
-              }}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-sm tabular-nums text-foreground"
-            />
-          </div>
-          <div>
-            <label htmlFor="dc-time" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Time
-            </label>
-            <input
-              id="dc-time"
-              type="time"
-              value={timeStr}
-              onChange={(e) => {
-                setUnixRaw('');
-                setTimeStr(e.target.value);
-              }}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-sm tabular-nums text-foreground"
-            />
-          </div>
-          <div>
-            <label htmlFor="dc-tz" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Timezone (IANA)
-            </label>
-            <select
-              id="dc-tz"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
-            >
-              {timezoneOptions.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <CockpitTabs<DiscordTab>
+          items={[
+            { id: 'tags', label: 'All 7 Tags', count: 7 },
+            { id: 'composer', label: 'Message Composer', count: templates.length || undefined },
+            { id: 'series', label: 'Bulk Series', count: seriesCount },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Discord tool view"
+        />
+      </CockpitSubBar>
 
-        {/* Reverse Unix Decoder */}
-        <div className="border-t border-border pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="flex-1">
-            <label htmlFor="dc-unix" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Or paste a raw Unix timestamp (seconds or milliseconds)
-            </label>
-            <input
-              id="dc-unix"
-              type="text"
-              inputMode="numeric"
-              value={unixRaw}
-              onChange={(e) => handleUnixChange(e.target.value)}
-              placeholder={`e.g. ${unixSeconds}`}
-              className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-sm tabular-nums text-foreground ${
-                unixInvalid ? 'border-red-500' : 'border-border'
-              }`}
-            />
-            {unixInvalid && (
-              <p className="mt-1 text-xs text-red-500">
-                Enter an integer Unix timestamp in seconds or milliseconds.
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-2">
-            <div>
-              <p className="text-[11px] text-muted-foreground">Unix (seconds)</p>
-              <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
-                {unixSeconds}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleCopy(String(unixSeconds), 'unix', 'Unix timestamp')}
-              className="rounded-md border border-border bg-background p-2 text-foreground transition-colors hover:bg-accent"
-              aria-label="Copy Unix timestamp"
-            >
-              {copiedKey === 'unix' ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+      {/* Compact Control Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[150px_124px_minmax(0,1fr)_180px] gap-3 border-b border-white/10 bg-neutral-950 p-4">
+        <div>
+          <CockpitFieldLabel htmlFor="dc-date">Date</CockpitFieldLabel>
+          <input
+            id="dc-date"
+            type="date"
+            value={dateStr}
+            onChange={(e) => {
+              setUnixRaw('');
+              setDateStr(e.target.value);
+            }}
+            className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+          />
         </div>
-      </section>
-
-      {/* All 7 Discord Formats Table */}
-      <section className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border px-5 py-4">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
-            All 7 Discord timestamp formats
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Previewed in {timezone}. Click Copy beside any style to paste straight into Discord.
-          </p>
+        <div>
+          <CockpitFieldLabel htmlFor="dc-time">Time</CockpitFieldLabel>
+          <input
+            id="dc-time"
+            type="time"
+            value={timeStr}
+            onChange={(e) => {
+              setUnixRaw('');
+              setTimeStr(e.target.value);
+            }}
+            className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
+          />
         </div>
+        <div>
+          <CockpitFieldLabel htmlFor="dc-tz">Timezone (IANA)</CockpitFieldLabel>
+          <select
+            id="dc-tz"
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className={COCKPIT_SELECT_CLS}
+          >
+            {timezoneOptions.map((tz) => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <CockpitFieldLabel htmlFor="dc-unix">Reverse Unix</CockpitFieldLabel>
+          <input
+            id="dc-unix"
+            type="text"
+            inputMode="numeric"
+            value={unixRaw}
+            onChange={(e) => handleUnixChange(e.target.value)}
+            placeholder={String(unixSeconds)}
+            className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums ${
+              unixInvalid ? 'border-rose-500' : ''
+            }`}
+          />
+        </div>
+      </div>
 
-        <div className="divide-y divide-border">
+      {/* Tabbed Workspace */}
+      {activeTab === 'tags' && (
+        <div className="divide-y divide-white/10">
           {DISCORD_FORMATS.map((fmt) => {
             const tag = buildDiscordTag(unixSeconds, fmt.code as DiscordStyleCode);
             const preview = previewDiscordFormat(
@@ -470,269 +432,238 @@ export function DiscordTimestampClient() {
               clockFormat === '12h'
             );
             const isCopied = copiedKey === fmt.code;
-
             return (
               <div
                 key={fmt.code}
-                className="grid grid-cols-1 md:grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center px-5 py-3.5 hover:bg-muted/30 transition-colors"
+                className="grid grid-cols-1 md:grid-cols-[160px_170px_minmax(0,1fr)_auto] gap-2.5 items-center px-4 py-2.5 transition-colors hover:bg-white/5"
               >
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{fmt.label}</p>
-                  <p className="text-xs text-muted-foreground">{fmt.description}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white truncate">{fmt.label}</p>
+                  <p className="text-[11px] text-neutral-500 truncate">{fmt.description}</p>
                 </div>
-
-                <code className="w-fit rounded border border-border bg-muted/50 px-2.5 py-1 font-mono text-xs tabular-nums text-foreground">
+                <code className="w-fit border border-white/10 bg-neutral-900 px-2 py-1 font-mono text-[11px] tabular-nums text-neutral-200">
                   {tag}
                 </code>
-
-                <span className="font-mono text-sm tabular-nums text-foreground md:text-right">
+                <span className="font-mono text-xs tabular-nums text-white md:text-right truncate">
                   {preview}
                 </span>
-
                 <button
                   type="button"
                   onClick={() => handleCopy(tag, fmt.code, `${fmt.label} tag`)}
-                  className="inline-flex w-fit items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground hover:text-background"
+                  className={isCopied ? COCKPIT_BTN_PRIMARY : COCKPIT_BTN_GHOST}
                 >
-                  {isCopied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copy
-                    </>
-                  )}
+                  {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {isCopied ? 'Copied' : 'Copy'}
                 </button>
               </div>
             );
           })}
         </div>
-      </section>
+      )}
 
-      {/* Live Discord Message Composer Preview + Announcement Builder */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Live Discord message preview &amp; composer
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              See exactly how your formatted announcement renders inside a Discord dark channel before posting.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
+      {activeTab === 'composer' && (
+        <div className="p-4 grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="space-y-3">
+            <div>
+              <CockpitFieldLabel htmlFor="dc-title">Event title</CockpitFieldLabel>
               <input
-                type="checkbox"
-                checked={mentionEveryone}
-                onChange={(e) => setMentionEveryone(e.target.checked)}
-                className="rounded border-border"
+                id="dc-title"
+                type="text"
+                value={announcementTitle}
+                onChange={(e) => setAnnouncementTitle(e.target.value)}
+                placeholder="Friday Raid Night"
+                className={COCKPIT_INPUT_CLS}
               />
-              @everyone ping
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeLiveLink}
-                onChange={(e) => setIncludeLiveLink(e.target.checked)}
-                className="rounded border-border"
-              />
-              Include countdown link
-            </label>
-          </div>
-        </div>
-
-        <input
-          type="text"
-          value={announcementTitle}
-          onChange={(e) => setAnnouncementTitle(e.target.value)}
-          placeholder="Event title (e.g. Friday Raid Night)"
-          aria-label="Event announcement title"
-          className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
-        />
-
-        {/* Realistic Discord Dark Bubble */}
-        <div className="border border-neutral-800 bg-[#313338] p-4 text-[#dbdee1] space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-full bg-neutral-900 border border-white/10 flex items-center justify-center font-mono text-xs font-bold text-white">
-              TP
             </div>
-            <div className="leading-tight">
+
+            <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-300">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={mentionEveryone}
+                  onChange={(e) => setMentionEveryone(e.target.checked)}
+                  className="accent-white"
+                />
+                @everyone ping
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeLiveLink}
+                  onChange={(e) => setIncludeLiveLink(e.target.checked)}
+                  className="accent-white"
+                />
+                Countdown link
+              </label>
+            </div>
+
+            <pre className="overflow-x-auto whitespace-pre-wrap break-words border border-white/10 bg-neutral-900 p-3 font-mono text-xs leading-relaxed text-neutral-200 tabular-nums tp-scrollbar">
+              {announcement}
+            </pre>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="Template name..."
+                className={`${COCKPIT_INPUT_CLS} flex-1 min-w-[140px]`}
+              />
+              <button type="button" onClick={handleSaveTemplate} className={COCKPIT_BTN_GHOST}>
+                <Bookmark className="h-3.5 w-3.5" />
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(announcement, 'announcement', 'announcement block')}
+                className={COCKPIT_BTN_PRIMARY}
+              >
+                {copiedKey === 'announcement' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                Copy Block
+              </button>
+            </div>
+
+            {templates.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
+                {templates.map((tpl) => (
+                  <div key={tpl.id} className="inline-flex items-center border border-white/15 bg-neutral-900 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className="px-2.5 py-1 text-neutral-200 hover:bg-white/10 hover:text-white"
+                    >
+                      {tpl.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTemplates(deleteTemplate(tpl.id, 'discord'))}
+                      aria-label={`Delete ${tpl.name}`}
+                      className="border-l border-white/15 px-1.5 py-1 text-neutral-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Dark Discord Channel Preview */}
+          <div className="border border-white/10 bg-[#313338] p-4 text-[#dbdee1] space-y-2 h-fit">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-full bg-neutral-900 border border-white/10 flex items-center justify-center font-mono text-xs font-bold text-white">
+                TP
+              </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-semibold text-white">Announcements</span>
-                <span className="bg-[#5865f2] px-1 py-0.5 text-[9px] font-bold uppercase text-white rounded">
+                <span className="bg-[#5865f2] px-1 py-0.5 text-[9px] font-bold uppercase text-white">
                   APP
                 </span>
                 <span className="text-[11px] text-[#949ba4]">Today</span>
               </div>
             </div>
-          </div>
-          <div className="pl-10 space-y-1 text-sm leading-relaxed">
-            {mentionEveryone && (
-              <span className="inline-block rounded bg-[#5865f2]/30 px-1 text-[#c9cdfb] font-medium">
-                @everyone
-              </span>
-            )}
-            <p className="font-bold text-white">
-              {announcementTitle.trim() || 'Live Stream Starts Soon'}
-            </p>
-            <p>
-              Starts{' '}
-              <span className="rounded bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
-                {previewFull}
-              </span>{' '}
-              (
-              <span className="rounded bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
-                {previewRelative}
-              </span>
-              )
-            </p>
-            {includeLiveLink && (
-              <p className="text-xs text-[#00a8fc] underline">
-                timepilots.netlify.app/tools/creator-drop-planner
+            <div className="pl-10 space-y-1.5 text-sm leading-relaxed">
+              {mentionEveryone && (
+                <span className="inline-block bg-[#5865f2]/30 px-1 text-[#c9cdfb] font-medium">
+                  @everyone
+                </span>
+              )}
+              <p className="font-bold text-white">
+                {announcementTitle.trim() || 'Live Stream Starts Soon'}
               </p>
-            )}
-          </div>
-        </div>
-
-        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground tabular-nums tp-scrollbar">
-          {announcement}
-        </pre>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Save Template inline */}
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="Template name..."
-              className="h-9 w-44 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-            />
-            <button
-              type="button"
-              onClick={handleSaveTemplate}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-accent"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Save template
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleCopy(announcement, 'announcement', 'announcement block')}
-            className="inline-flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-xs font-semibold text-background transition-colors hover:bg-foreground/90"
-          >
-            {copiedKey === 'announcement' ? (
-              <>
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Copied block
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                Copy announcement block
-              </>
-            )}
-          </button>
-        </div>
-
-        {templates.length > 0 && (
-          <div className="border-t border-border pt-3 space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Saved local templates ({templates.length}/5)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {templates.map((tpl) => (
-                <div
-                  key={tpl.id}
-                  className="inline-flex items-center border border-border bg-muted/40 text-xs"
-                >
-                  <button
-                    type="button"
-                    onClick={() => applyTemplate(tpl)}
-                    className="px-2.5 py-1.5 font-medium text-foreground hover:bg-accent"
-                  >
-                    {tpl.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTemplates(deleteTemplate(tpl.id, 'discord'))}
-                    aria-label={`Delete ${tpl.name}`}
-                    className="border-l border-border px-2 py-1.5 text-muted-foreground hover:text-red-400"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
+              <p>
+                Starts{' '}
+                <span className="bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
+                  {previewFull}
+                </span>{' '}
+                (
+                <span className="bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
+                  {previewRelative}
+                </span>
+                )
+              </p>
+              {includeLiveLink && (
+                <p className="text-xs text-[#00a8fc] underline">
+                  timepilots.netlify.app/tools/creator-drop-planner
+                </p>
+              )}
             </div>
           </div>
-        )}
-      </section>
+        </div>
+      )}
 
-      {/* Bulk Event Series Generator */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Bulk event series generator
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Generate 2–8 recurring Discord event tags in one paste-ready block.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={seriesInterval}
-              onChange={(e) => setSeriesInterval(e.target.value as SeriesInterval)}
-              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
-            >
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="biweekly">Biweekly</option>
-            </select>
-            <select
-              value={seriesCount}
-              onChange={(e) => setSeriesCount(Number(e.target.value))}
-              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs font-mono text-foreground"
-            >
-              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <option key={n} value={n}>
-                  {n} events
-                </option>
-              ))}
-            </select>
+      {activeTab === 'series' && (
+        <div className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={seriesInterval}
+                onChange={(e) => setSeriesInterval(e.target.value as SeriesInterval)}
+                className={`${COCKPIT_SELECT_CLS} w-32`}
+              >
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="biweekly">Biweekly</option>
+              </select>
+              <select
+                value={seriesCount}
+                onChange={(e) => setSeriesCount(Number(e.target.value))}
+                className={`${COCKPIT_SELECT_CLS} w-28 font-mono`}
+              >
+                {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n} events
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="button"
               onClick={() => handleCopy(bulkMarkdown, 'series', 'series markdown')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-foreground px-3.5 text-xs font-semibold text-background hover:bg-foreground/90"
+              className={COCKPIT_BTN_PRIMARY}
             >
               {copiedKey === 'series' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              Copy series
+              Copy Series Markdown
             </button>
           </div>
-        </div>
 
-        <div className="divide-y divide-border rounded-md border border-border overflow-hidden text-xs">
-          {bulkSeries.map((item) => (
-            <div
-              key={item.idx}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 bg-background/60"
-            >
-              <span className="font-medium text-foreground">
-                #{item.idx} · {item.preview}
-              </span>
-              <code className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                {buildDiscordTag(item.unix, 'F')} ({buildDiscordTag(item.unix, 'R')})
-              </code>
-            </div>
-          ))}
+          <div className="divide-y divide-white/10 border border-white/10">
+            {bulkSeries.map((item) => (
+              <div
+                key={item.idx}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3.5 py-2 text-xs hover:bg-white/5"
+              >
+                <span className="font-medium text-white">
+                  #{item.idx} · {item.preview}
+                </span>
+                <code className="font-mono text-[11px] text-neutral-400 tabular-nums">
+                  {buildDiscordTag(item.unix, 'F')} ({buildDiscordTag(item.unix, 'R')})
+                </code>
+              </div>
+            ))}
+          </div>
         </div>
-      </section>
-    </div>
+      )}
+
+      <CockpitFooterBar
+        left={
+          unixInvalid ? (
+            <span className="text-rose-400">Enter a valid Unix timestamp in seconds or milliseconds.</span>
+          ) : (
+            <span>Tags auto-convert to every Discord viewer’s local timezone.</span>
+          )
+        }
+        right={
+          <button
+            type="button"
+            onClick={() => handleCopy(buildDiscordTag(unixSeconds, 'F'), 'quick-F', 'Full tag')}
+            className={COCKPIT_BTN_GHOST}
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copy &lt;t:{unixSeconds}:F&gt;
+          </button>
+        }
+      />
+    </CockpitFrame>
   );
 }

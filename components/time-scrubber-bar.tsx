@@ -131,12 +131,12 @@ export function TimeScrubberBar({
       <div className="overflow-x-auto pb-2 -mx-1 px-1">
         <div className="min-w-[680px]">
           {/* Ruler row */}
-          <div className="grid grid-cols-[156px_minmax(0,1fr)_136px] gap-3 items-end mb-2">
-            <div className="sticky left-0 z-10 bg-card pr-2 text-xs font-medium text-muted-foreground">
+          <div className="grid grid-cols-[148px_minmax(0,1fr)_128px] gap-3 items-end mb-2">
+            <div className="sticky left-0 z-10 bg-neutral-950 pr-2 text-[10px] font-medium uppercase tracking-wider text-neutral-500">
               City · Offset
             </div>
             <div className="relative h-6 select-none">
-              <div className="grid grid-cols-8 text-[11px] font-mono tabular-nums text-muted-foreground">
+              <div className="grid grid-cols-8 text-[10px] font-mono tabular-nums text-neutral-500">
                 {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
                   <span key={h} className="text-left">
                     {String(h).padStart(2, '0')}:00
@@ -145,30 +145,30 @@ export function TimeScrubberBar({
               </div>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-0.5 -translate-x-1/2 rounded bg-foreground px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-background"
+                className="pointer-events-none absolute -top-0.5 -translate-x-1/2 rounded-none bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-neutral-950 whitespace-nowrap"
                 style={{ left: `${cursorPercent}%` }}
               >
                 {String(selectedUtcHour).padStart(2, '0')}:{String(selectedUtcMinute).padStart(2, '0')} UTC
               </span>
             </div>
-            <div className="text-right text-xs font-medium text-muted-foreground">
-              Selected · Band
+            <div className="text-right text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+              Local · Band
             </div>
           </div>
 
           {/* Interactive timeline track + stacked city rows */}
           <div className="relative">
-            <div className="grid grid-cols-[156px_minmax(0,1fr)_136px] gap-3">
+            <div className="grid grid-cols-[148px_minmax(0,1fr)_128px] gap-3">
               {/* Left pinned city labels */}
-              <div className="sticky left-0 z-10 bg-card space-y-2 pr-2">
+              <div className="sticky left-0 z-10 bg-neutral-950 space-y-1.5 pr-2">
                 {cities.map((city) => {
                   const offsetStr = getUTCOffsetString(getTimezoneOffset(city.timezone, selectedInstant));
                   return (
-                    <div key={city.id} className="flex h-11 flex-col justify-center">
-                      <span className="truncate text-sm font-semibold text-foreground leading-tight">
+                    <div key={city.id} className="flex h-9 flex-col justify-center">
+                      <span className="truncate text-xs font-semibold text-white leading-tight">
                         {city.name}
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      <span className="font-mono text-[10px] tabular-nums text-neutral-500">
                         {offsetStr}
                       </span>
                     </div>
@@ -193,24 +193,24 @@ export function TimeScrubberBar({
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
                 onKeyDown={handleKeyDown}
-                className="relative cursor-ew-resize select-none touch-none space-y-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60"
+                className="relative cursor-ew-resize select-none touch-none space-y-1.5 rounded-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
               >
                 {cities.map((city) => (
                   <div
                     key={city.id}
-                    className="flex h-11 w-full overflow-hidden rounded-md border border-border"
+                    className="flex h-9 w-full overflow-hidden rounded-none border border-white/15"
                   >
                     {Array.from({ length: TOTAL_SLOTS }, (_, slotIdx) => {
                       const info = getBandForCitySlot(city, slotIdx, dateStr, durationMinutes);
                       const bandClass =
                         info.band === 'business'
-                          ? 'bg-emerald-600/80 dark:bg-emerald-500/70'
+                          ? 'bg-emerald-500/70'
                           : info.band === 'awake'
-                          ? 'bg-amber-400/70 dark:bg-amber-500/50'
-                          : 'bg-neutral-200 dark:bg-neutral-800';
+                          ? 'bg-amber-500/40'
+                          : 'bg-neutral-900';
                       const borderTick =
                         slotIdx % 6 === 0 && slotIdx !== 0
-                          ? 'border-l border-black/20 dark:border-white/20'
+                          ? 'border-l border-white/20'
                           : '';
                       return (
                         <div
@@ -225,7 +225,7 @@ export function TimeScrubberBar({
                 {/* Active duration window highlight */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 bottom-0 rounded-sm bg-white/10 border-x-2 border-foreground shadow-sm"
+                  className="pointer-events-none absolute top-0 bottom-0 rounded-none bg-white/15 border-x-2 border-white"
                   style={{
                     left: `${(selectedSlotIndex / TOTAL_SLOTS) * 100}%`,
                     width: `${Math.max(durationWidthPercent, 100 / TOTAL_SLOTS)}%`,
@@ -235,13 +235,13 @@ export function TimeScrubberBar({
                 {/* Primary hairline cursor */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-foreground"
+                  className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-white"
                   style={{ left: `${cursorPercent}%` }}
                 />
               </div>
 
               {/* Right live readout column */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {cities.map((city) => {
                   const info = getBandForCitySlot(city, selectedSlotIndex, dateStr, durationMinutes);
                   const delta = refCity
@@ -255,19 +255,19 @@ export function TimeScrubberBar({
                       : 'Sleep';
                   const bandTextClass =
                     info.band === 'business'
-                      ? 'text-emerald-700 dark:text-emerald-400'
+                      ? 'text-emerald-400'
                       : info.band === 'awake'
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-muted-foreground';
+                      ? 'text-amber-400'
+                      : 'text-neutral-500';
 
                   return (
-                    <div key={city.id} className="flex h-11 flex-col items-end justify-center text-right">
-                      <span className="font-mono text-sm font-semibold tabular-nums text-foreground leading-tight whitespace-nowrap">
+                    <div key={city.id} className="flex h-9 flex-col items-end justify-center text-right">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-white leading-tight whitespace-nowrap">
                         {formatClockTime(info.hour, info.minute, clockFormat)}
                       </span>
-                      <span className={`text-[11px] font-medium whitespace-nowrap ${bandTextClass}`}>
+                      <span className={`text-[10px] font-medium whitespace-nowrap ${bandTextClass}`}>
                         {bandLabel}
-                        {delta === 1 ? ' · +1 day' : delta === -1 ? ' · -1 day' : ''}
+                        {delta === 1 ? ' · +1d' : delta === -1 ? ' · -1d' : ''}
                       </span>
                     </div>
                   );
@@ -278,23 +278,23 @@ export function TimeScrubberBar({
         </div>
       </div>
 
-      {/* Accessible text + swatch legend (no emojis, no hue-only signaling) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-muted-foreground">
+      {/* Accessible text + swatch legend */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5 text-[11px] text-neutral-400">
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-emerald-600/80 dark:bg-emerald-500/70 border border-black/10 dark:border-white/10" aria-hidden="true" />
-            Business hours
+            <span className="h-2 w-3.5 bg-emerald-500/70 border border-white/10" aria-hidden="true" />
+            Business
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-amber-400/70 dark:bg-amber-500/50 border border-black/10 dark:border-white/10" aria-hidden="true" />
-            Awake / flexible
+            <span className="h-2 w-3.5 bg-amber-500/40 border border-white/10" aria-hidden="true" />
+            Awake
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-neutral-200 dark:bg-neutral-800 border border-black/10 dark:border-white/10" aria-hidden="true" />
-            Sleep window
+            <span className="h-2 w-3.5 bg-neutral-900 border border-white/15" aria-hidden="true" />
+            Sleep
           </span>
         </div>
-        <span>Drag, click, or use Left/Right arrow keys to scrub in 30-min steps.</span>
+        <span className="text-neutral-500">Drag, click, or use Left/Right keys (30m steps).</span>
       </div>
     </div>
   );

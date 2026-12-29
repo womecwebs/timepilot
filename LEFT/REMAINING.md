@@ -75,3 +75,11 @@
 - [x] **Track 7.4**: Upgraded all 10 flagship root tool pages (`/clock`, `/time-converter`, `/time-difference`, `/meeting-planner`, `/business-hours`, `/team-timezone-planner`, `/jet-lag-calculator`, `/arrival-time-calculator`, `/weather`, `/daylight-saving-time`) with daily-habit upgrades and `SoftwareApplication` JSON-LD.
 - [x] **Track 7.5**: Added OpenAPI 3.1 spec (`public/openapi.json`), upgraded `Cmd/Ctrl + K` Command Palette copy actions, and added `/widgets` size presets, platform tabs, and attribution toggle.
 - [x] Expanded `scripts/test-accuracy.mjs` to 10/10 assertions.
+
+## Completed in Phase 7 Redesign & Banner Cleanup (December 2026) — Reference Only
+- [x] Removed all visible `"AD"`, `"PARTNER"`, `"Partner link"`, and `"Featured partners"` labels from `components/ad-units.tsx`, `components/focus-tool-shell.tsx`, and `components/travel-popup.tsx` with **no replacement label badge**.
+- [x] Created shared monochrome cockpit UI primitives (`components/tool-cockpit.tsx`) and added dark `cockpit` variants to `CitySearch`, `WeatherCard`, `PublicHolidays`, `LiveClock`, and `ClockGrid`.
+- [x] Rebuilt all **27 interactive tool surfaces** (10 flagship root tools + 4 dedicated growth tools + 12 unified dynamic `/tools/[slug]` pages + `/widgets`) into a compact, tabbed dark monochrome cockpit matching `/dashboard` inside Focus Mode.
+- [x] Fixed broken `SaveToDashboardLink` routes on `/time-difference` (`/dashboard/converter`), `/business-hours` (`/dashboard/clocks`), and `/weather` (`/dashboard/clocks`).
+- [x] Created `/REPORT/` folder and published `/REPORT/phase-07-redesign-report.md` (ongoing workflow: write a report after every completed implementation).
+

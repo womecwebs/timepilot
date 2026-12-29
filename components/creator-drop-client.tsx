@@ -20,8 +20,24 @@ import { CitySearch } from '@/components/city-search';
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SITE_URL } from '@/lib/seo-config';
 import { trackEvent } from '@/lib/analytics';
+import {
+  COCKPIT_BTN_GHOST,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_CHIP_ACTIVE_CLS,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_INPUT_CLS,
+  COCKPIT_SELECT_CLS,
+  CockpitFieldLabel,
+  CockpitFooterBar,
+  CockpitFormatToggle,
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+} from '@/components/tool-cockpit';
 
 type AudiencePresetKey = 'global' | 'americas' | 'eu' | 'apac' | 'producthunt';
+type DropTab = 'markets' | 'snippets' | 'card';
 
 const AUDIENCE_PRESETS: Record<
   AudiencePresetKey,
@@ -33,7 +49,7 @@ const AUDIENCE_PRESETS: Record<
     weights: { 'new-york': 24, 'los-angeles': 18, london: 20, berlin: 10, sydney: 10, toronto: 8, dubai: 5, singapore: 5 },
   },
   americas: {
-    label: 'Americas-Heavy',
+    label: 'Americas',
     slugs: ['new-york', 'los-angeles', 'chicago', 'toronto', 'sao-paulo', 'mexico-city', 'london'],
     weights: { 'new-york': 28, 'los-angeles': 24, chicago: 14, toronto: 12, 'sao-paulo': 10, 'mexico-city': 7, london: 5 },
   },
@@ -48,7 +64,7 @@ const AUDIENCE_PRESETS: Record<
     weights: { tokyo: 25, seoul: 14, manila: 14, singapore: 14, sydney: 11, mumbai: 10, 'los-angeles': 7, london: 5 },
   },
   producthunt: {
-    label: 'Product Hunt (00:01 PT)',
+    label: 'Product Hunt PT',
     slugs: ['los-angeles', 'new-york', 'london', 'berlin', 'bengaluru', 'tokyo', 'sydney'],
     weights: { 'los-angeles': 30, 'new-york': 22, london: 16, berlin: 10, bengaluru: 10, tokyo: 6, sydney: 6 },
   },
@@ -84,6 +100,7 @@ export function CreatorDropClient() {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [origin, setOrigin] = useState<string>(SITE_URL);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DropTab>('markets');
   const [copyTab, setCopyTab] = useState<'youtube' | 'pinned' | 'discord' | 'social' | 'embed'>('youtube');
 
   useEffect(() => {
@@ -182,7 +199,6 @@ export function CreatorDropClient() {
     });
   }, [audienceCities, eventInstant, hostCity, clockFormat]);
 
-  // Audience Reach Score (0-100) weighted by selected preset
   const reachScore = useMemo(() => {
     const weights = AUDIENCE_PRESETS[preset].weights;
     let totalW = 0;
@@ -252,7 +268,7 @@ export function CreatorDropClient() {
         shortLines.slice(0, 4).join(' · '),
         `Check your local time: ${shareUrl}`,
       ].join('\n'),
-      embed: `<iframe src="${origin}/widgets?theme=dark&city=${encodeURIComponent(hostCity.citySlug)}&mode=compact" width="100%" height="120" style="border:1px solid #262626;border-radius:8px;overflow:hidden;" loading="lazy" title="${(title || 'Global Premiere').replace(/"/g, '')} Countdown"></iframe>`,
+      embed: `<iframe src="${origin}/widgets?theme=dark&city=${encodeURIComponent(hostCity.citySlug)}&mode=compact" width="100%" height="120" style="border:1px solid #262626;overflow:hidden;" loading="lazy" title="${(title || 'Global Premiere').replace(/"/g, '')} Countdown"></iframe>`,
     };
   }, [title, platformLabel, audienceRows, eventUnix, shareUrl, origin, hostCity.citySlug]);
 
@@ -268,7 +284,6 @@ export function CreatorDropClient() {
     }
   };
 
-  // Client-side 1200x675 monochrome PNG Launch Card export
   const downloadPngCard = () => {
     const canvas = document.createElement('canvas');
     canvas.width = 1200;
@@ -276,27 +291,20 @@ export function CreatorDropClient() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Background
     ctx.fillStyle = '#0a0a0a';
     ctx.fillRect(0, 0, 1200, 675);
-
-    // Subtle hairline grid frame
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 2;
     ctx.strokeRect(36, 36, 1128, 603);
 
-    // Header label
     ctx.fillStyle = '#a3a3a3';
     ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillText(`${platformLabel.toUpperCase()}  ·  REACH SCORE ${reachScore}/100`, 76, 102);
 
-    // Title
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 54px system-ui, -apple-system, sans-serif';
-    const safeTitle = (title.trim() || 'Global Premiere Live').slice(0, 40);
-    ctx.fillText(safeTitle, 76, 178);
+    ctx.fillText((title.trim() || 'Global Premiere Live').slice(0, 40), 76, 178);
 
-    // Subtitle date
     ctx.fillStyle = '#d4d4d4';
     ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillText(
@@ -305,7 +313,6 @@ export function CreatorDropClient() {
       228
     );
 
-    // Divider
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -313,9 +320,7 @@ export function CreatorDropClient() {
     ctx.lineTo(1124, 268);
     ctx.stroke();
 
-    // Top 6 Audience Times (3x2 grid)
-    const top6 = audienceRows.slice(0, 6);
-    top6.forEach((row, idx) => {
+    audienceRows.slice(0, 6).forEach((row, idx) => {
       const col = idx % 3;
       const r = Math.floor(idx / 3);
       const x = 76 + col * 356;
@@ -336,7 +341,6 @@ export function CreatorDropClient() {
       ctx.fillText(label, x + 22, y + 76);
     });
 
-    // Subtle footer wordmark
     ctx.fillStyle = '#737373';
     ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillText('timepilots.netlify.app', 76, 610);
@@ -361,7 +365,7 @@ export function CreatorDropClient() {
       hostCitySlug: hostCity.citySlug,
       audienceCitySlugs: audienceSlugs,
     });
-    toast.success('Saved drop preset locally in your browser.');
+    toast.success('Saved drop preset locally.');
   };
 
   const addAudienceCity = (city: City) => {
@@ -374,99 +378,90 @@ export function CreatorDropClient() {
     setAudienceSlugs((prev) => (prev.length > 2 ? prev.filter((item) => item !== slug) : prev));
   };
 
-  const scoreTone =
-    reachScore >= 75
-      ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
-      : reachScore >= 50
-        ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
-        : 'text-neutral-300 border-white/20 bg-white/5';
+  const scoreClass =
+    reachScore >= 75 ? 'text-emerald-400' : reachScore >= 50 ? 'text-amber-400' : 'text-neutral-300';
 
   return (
-    <div className="space-y-6">
-      {/* Live Countdown Display + Audience Reach Score */}
-      <section className="rounded-xl border border-border bg-neutral-950 p-6 sm:p-8 text-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
-          <span>{platformLabel}</span>
-          <span className={`border px-2.5 py-1 font-mono font-semibold ${scoreTone}`}>
-            Reach Score: {reachScore}/100
+    <CockpitFrame>
+      <CockpitHeader
+        title="Creator Drop Planner"
+        meta={
+          <span className="font-mono tabular-nums">
+            {platformLabel} · Reach <strong className={scoreClass}>{reachScore}/100</strong>
           </span>
-        </div>
-        <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
-          {title.trim() || 'Global Premiere Live'}
-        </h2>
-        <p className="mt-1 font-mono text-xs tabular-nums text-neutral-400">
-          Host: {hostCity.name} · {eventInstant.toISOString().slice(0, 16).replace('T', ' ')} UTC
-        </p>
-
-        <div className="mt-6 grid grid-cols-4 gap-3 sm:gap-5 max-w-xl">
-          {[
-            { value: countdown.days, label: 'Days' },
-            { value: countdown.hours, label: 'Hours' },
-            { value: countdown.minutes, label: 'Minutes' },
-            { value: countdown.seconds, label: 'Seconds' },
-          ].map((unit) => (
-            <div
-              key={unit.label}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-4 text-center"
+        }
+        actions={
+          <>
+            <CockpitFormatToggle
+              value={clockFormat}
+              onChange={(mode) => {
+                setClockFormat(mode);
+                localStorageAdapter.savePreferences({ clockFormat: mode });
+              }}
+            />
+            <button type="button" onClick={downloadPngCard} className={COCKPIT_BTN_GHOST}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              PNG Card
+            </button>
+            <button
+              type="button"
+              onClick={() => copyText(shareUrl, 'share', 'countdown share link')}
+              className={COCKPIT_BTN_PRIMARY}
             >
-              <div className="font-mono text-2xl sm:text-4xl font-bold tabular-nums text-white">
-                {String(unit.value).padStart(2, '0')}
-              </div>
-              <div className="mt-1 text-[11px] text-neutral-400">{unit.label}</div>
-            </div>
-          ))}
-        </div>
+              {copiedKey === 'share' ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+              Share URL
+            </button>
+            <SaveToDashboardLink href="/dashboard/drops" label="Dashboard" />
+          </>
+        }
+      />
 
-        {/* Audience Presets */}
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
-          <span className="text-[11px] uppercase tracking-wider text-neutral-500">Audience preset:</span>
+      <CockpitSubBar>
+        <div className="flex flex-wrap items-center gap-1.5">
           {(Object.keys(AUDIENCE_PRESETS) as AudiencePresetKey[]).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => applyPreset(key)}
-              className={`border px-2.5 py-1 text-xs transition-colors ${
-                preset === key
-                  ? 'border-white bg-white text-neutral-950 font-semibold'
-                  : 'border-white/20 text-neutral-300 hover:border-white/50 hover:text-white'
-              }`}
+              className={preset === key ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}
             >
               {AUDIENCE_PRESETS[key].label}
             </button>
           ))}
         </div>
 
-        {countdown.isPast && (
-          <p className="mt-4 text-xs text-amber-400">
-            This scheduled time has already passed. Pick a future date above for a live countdown.
-          </p>
-        )}
-      </section>
+        <CockpitTabs<DropTab>
+          items={[
+            { id: 'markets', label: 'Markets', count: audienceRows.length },
+            { id: 'snippets', label: 'Copy & Embed' },
+            { id: 'card', label: 'Launch Card' },
+          ]}
+          active={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Creator drop view"
+        />
+      </CockpitSubBar>
 
-      {/* Event Configuration */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Compact Countdown + Inputs Row */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] border-b border-white/10">
+        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_140px_150px_140px_110px] gap-3 items-end">
           <div>
-            <label htmlFor="cd-title" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Drop / premiere title
-            </label>
+            <CockpitFieldLabel htmlFor="cd-title">Drop title</CockpitFieldLabel>
             <input
               id="cd-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+              className={COCKPIT_INPUT_CLS}
             />
           </div>
           <div>
-            <label htmlFor="cd-platform" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Platform
-            </label>
+            <CockpitFieldLabel htmlFor="cd-platform">Platform</CockpitFieldLabel>
             <select
               id="cd-platform"
               value={platform}
               onChange={(e) => setPlatform(e.target.value as CreatorPlatform)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+              className={COCKPIT_SELECT_CLS}
             >
               {CREATOR_PLATFORMS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -475,235 +470,218 @@ export function CreatorDropClient() {
               ))}
             </select>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="cd-host" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Host city
-            </label>
+            <CockpitFieldLabel htmlFor="cd-host">Host city</CockpitFieldLabel>
             <select
               id="cd-host"
               value={hostCitySlug}
               onChange={(e) => setHostCitySlug(e.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+              className={COCKPIT_SELECT_CLS}
             >
               {cities.map((city) => (
                 <option key={city.citySlug} value={city.citySlug}>
-                  {city.name}, {city.country}
+                  {city.name}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="cd-date" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Date
-            </label>
+            <CockpitFieldLabel htmlFor="cd-date">Date</CockpitFieldLabel>
             <input
               id="cd-date"
               type="date"
               value={dateStr}
               onChange={(e) => setDateStr(e.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-sm tabular-nums text-foreground"
+              className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
             />
           </div>
           <div>
-            <label htmlFor="cd-time" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Time
-            </label>
+            <CockpitFieldLabel htmlFor="cd-time">Time</CockpitFieldLabel>
             <input
               id="cd-time"
               type="time"
               value={timeStr}
               onChange={(e) => setTimeStr(e.target.value)}
-              className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-sm tabular-nums text-foreground"
+              className={`${COCKPIT_INPUT_CLS} font-mono tabular-nums`}
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
-          <div
-            role="group"
-            aria-label="Clock format"
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1"
-          >
-            {(['12h', '24h'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => {
-                  setClockFormat(mode);
-                  localStorageAdapter.savePreferences({ clockFormat: mode });
-                }}
-                aria-pressed={clockFormat === mode}
-                className={`rounded px-2.5 py-1 font-mono text-xs font-medium tabular-nums ${
-                  clockFormat === mode
-                    ? 'bg-foreground text-background'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
+        {/* Inline Live Countdown Readout */}
+        <div className="border-t xl:border-t-0 xl:border-l border-white/10 bg-neutral-900/40 px-4 py-3 flex items-center justify-between gap-2">
+          {[
+            { v: countdown.days, l: 'D' },
+            { v: countdown.hours, l: 'H' },
+            { v: countdown.minutes, l: 'M' },
+            { v: countdown.seconds, l: 'S' },
+          ].map((u) => (
+            <div key={u.l} className="flex-1 text-center border border-white/10 bg-neutral-950 py-2">
+              <div className="font-mono text-xl font-bold tabular-nums text-white leading-none">
+                {String(u.v).padStart(2, '0')}
+              </div>
+              <div className="mt-1 text-[10px] font-mono text-neutral-500">{u.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {countdown.isPast && (
+        <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+          This scheduled time has already passed. Pick a future date above for a live countdown.
+        </div>
+      )}
+
+      {/* Active Tab Content */}
+      {activeTab === 'markets' && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
+            <span className="text-[11px] text-neutral-400">
+              Prime = 5–10 PM local · Daytime = 8 AM–5 PM · Weighted score updates live.
+            </span>
+            <div className="w-52">
+              <CitySearch
+                placeholder="Add audience city..."
+                redirectOnClick={false}
+                onSelect={addAudienceCity}
+              />
+            </div>
           </div>
 
+          <div className="overflow-x-auto tp-scrollbar">
+            <table className="w-full min-w-[520px] border-collapse text-left text-xs tabular-nums">
+              <thead className="border-b border-white/10 bg-neutral-900/50 text-[10px] uppercase tracking-wider text-neutral-500">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Market</th>
+                  <th className="px-4 py-2 font-medium">Local time</th>
+                  <th className="px-4 py-2 font-medium">Offset</th>
+                  <th className="px-4 py-2 font-medium">Reach</th>
+                  <th className="px-4 py-2 font-medium text-right">Remove</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {audienceRows.map((row) => {
+                  const bandClass =
+                    row.band === 'Prime'
+                      ? 'text-emerald-400 font-semibold'
+                      : row.band === 'Daytime'
+                      ? 'text-amber-400'
+                      : 'text-neutral-500';
+                  return (
+                    <tr key={row.city.citySlug} className="hover:bg-white/5 transition-colors">
+                      <td className="px-4 py-2 font-medium text-white">
+                        {row.city.name}
+                        <span className="ml-2 text-[11px] text-neutral-500">{row.city.country}</span>
+                      </td>
+                      <td className="px-4 py-2 font-mono text-white whitespace-nowrap">
+                        {row.timeLabel}
+                        {row.dayDelta === 1 ? ' (+1d)' : row.dayDelta === -1 ? ' (-1d)' : ''}
+                      </td>
+                      <td className="px-4 py-2 font-mono text-neutral-400">{row.offsetStr}</td>
+                      <td className={`px-4 py-2 ${bandClass}`}>{row.band}</td>
+                      <td className="px-4 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => removeAudienceCity(row.city.citySlug)}
+                          disabled={audienceSlugs.length <= 2}
+                          className="p-1 text-neutral-500 hover:text-white disabled:opacity-30"
+                          aria-label={`Remove ${row.city.name}`}
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'snippets' && (
+        <div className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CockpitTabs
+              items={[
+                { id: 'youtube', label: 'YouTube' },
+                { id: 'pinned', label: 'Pinned Comment' },
+                { id: 'discord', label: 'Discord' },
+                { id: 'social', label: 'X / TikTok' },
+                { id: 'embed', label: 'Embed HTML' },
+              ]}
+              active={copyTab}
+              onChange={setCopyTab}
+              ariaLabel="Snippet channel"
+            />
+            <button
+              type="button"
+              onClick={() => copyText(copyBlocks[copyTab], copyTab, `${copyTab} snippet`)}
+              className={COCKPIT_BTN_PRIMARY}
+            >
+              {copiedKey === copyTab ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              Copy Snippet
+            </button>
+          </div>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-words border border-white/10 bg-neutral-900 p-3.5 font-mono text-xs leading-relaxed text-neutral-200 tp-scrollbar">
+            {copyBlocks[copyTab]}
+          </pre>
+        </div>
+      )}
+
+      {activeTab === 'card' && (
+        <div className="p-4 space-y-4">
+          <div className="border border-white/15 bg-neutral-950 p-5 space-y-4">
+            <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400">
+              <span>{platformLabel.toUpperCase()} · REACH {reachScore}/100</span>
+              <span>1200×675 PNG</span>
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-white tracking-tight">
+                {title.trim() || 'Global Premiere Live'}
+              </h3>
+              <p className="mt-0.5 font-mono text-xs text-neutral-400 tabular-nums">
+                UTC {eventInstant.toISOString().slice(0, 16).replace('T', ' ')} · Host {hostCity.name}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-white/10 border border-white/10">
+              {audienceRows.slice(0, 6).map((row) => (
+                <div key={row.city.citySlug} className="bg-neutral-950 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-neutral-500">
+                    {row.city.name} · {row.band}
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+                    {row.timeLabel}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={downloadPngCard}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              PNG Card (1200×675)
+            <button type="button" onClick={downloadPngCard} className={COCKPIT_BTN_PRIMARY}>
+              <Download className="h-3.5 w-3.5" />
+              Download 1200×675 PNG
             </button>
-            <button
-              type="button"
-              onClick={handleSaveLocal}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
-            >
-              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-              Save preset
+            <button type="button" onClick={handleSaveLocal} className={COCKPIT_BTN_GHOST}>
+              <Bookmark className="h-3.5 w-3.5" />
+              Save Local Preset
             </button>
-            <button
-              type="button"
-              onClick={() => copyText(shareUrl, 'share', 'countdown share link')}
-              className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3.5 py-2 text-xs font-semibold text-background hover:bg-foreground/90"
-            >
-              {copiedKey === 'share' ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              Copy countdown URL
-            </button>
-            <SaveToDashboardLink href="/dashboard/drops" />
           </div>
         </div>
-      </section>
+      )}
 
-      {/* Global Audience Markets Table */}
-      <section className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Global audience launch times
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Prime marks 5 PM–10 PM local viewing hours; Daytime marks 8 AM–5 PM.
-            </p>
-          </div>
-          <div className="w-full sm:w-56">
-            <CitySearch
-              placeholder="Add audience city..."
-              redirectOnClick={false}
-              onSelect={addAudienceCity}
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto tp-scrollbar">
-          <table className="w-full min-w-[540px] border-collapse text-left text-sm tabular-nums">
-            <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Market</th>
-                <th className="px-5 py-3 font-semibold">Local time</th>
-                <th className="px-5 py-3 font-semibold">Offset</th>
-                <th className="px-5 py-3 font-semibold">Reach quality</th>
-                <th className="px-5 py-3 font-semibold text-right">Remove</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {audienceRows.map((row) => {
-                const bandClass =
-                  row.band === 'Prime'
-                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                    : row.band === 'Daytime'
-                      ? 'text-amber-700 dark:text-amber-400 font-medium'
-                      : 'text-muted-foreground';
-
-                return (
-                  <tr key={row.city.citySlug} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-5 py-3 font-medium text-foreground">
-                      {row.city.name}
-                      <span className="ml-2 text-xs text-muted-foreground">{row.city.country}</span>
-                    </td>
-                    <td className="px-5 py-3 font-mono text-foreground whitespace-nowrap">
-                      {row.timeLabel}
-                      {row.dayDelta === 1 ? ' (+1 day)' : row.dayDelta === -1 ? ' (-1 day)' : ''}
-                    </td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                      {row.offsetStr}
-                    </td>
-                    <td className={`px-5 py-3 text-xs ${bandClass}`}>{row.band}</td>
-                    <td className="px-5 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => removeAudienceCity(row.city.citySlug)}
-                        disabled={audienceSlugs.length <= 2}
-                        className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                        aria-label={`Remove ${row.city.name}`}
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Platform Copy Blocks (incl. YouTube Pinned Comment + Embed Countdown Snippet) */}
-      <section className="rounded-xl border border-border bg-card p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ['youtube', 'YouTube Description'],
-                ['pinned', 'Pinned Comment'],
-                ['discord', 'Discord'],
-                ['social', 'X / TikTok'],
-                ['embed', 'Embed HTML'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setCopyTab(key)}
-                className={`border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  copyTab === key
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => copyText(copyBlocks[copyTab], copyTab, `${copyTab} snippet`)}
-            className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3.5 py-1.5 text-xs font-semibold text-background hover:bg-foreground/90"
-          >
-            {copiedKey === copyTab ? (
-              <>
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                Copied
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                Copy snippet
-              </>
-            )}
+      <CockpitFooterBar
+        left={
+          <span className="font-mono tabular-nums text-[11px]">
+            UTC {eventInstant.toISOString().slice(0, 16).replace('T', ' ')} · Host {hostCity.name}
+          </span>
+        }
+        right={
+          <button type="button" onClick={handleSaveLocal} className={COCKPIT_BTN_GHOST}>
+            <Bookmark className="h-3.5 w-3.5" />
+            Save Preset
           </button>
-        </div>
-
-        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground tp-scrollbar">
-          {copyBlocks[copyTab]}
-        </pre>
-      </section>
-    </div>
+        }
+      />
+    </CockpitFrame>
   );
 }

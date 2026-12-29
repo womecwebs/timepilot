@@ -8,12 +8,8 @@ import {
   getTimezoneAbbreviation,
   findBestMeetingTimes,
 } from '@/lib/timezone-utils';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import {
   CalendarDays,
-  Users,
   Plus,
   X,
   Check,
@@ -27,6 +23,17 @@ import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/com
 import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { canonicalUrl } from '@/lib/seo-config';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+  CockpitFooterBar,
+  COCKPIT_BTN_PRIMARY,
+  COCKPIT_BTN_GHOST,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_CHIP_ACTIVE_CLS,
+} from '@/components/tool-cockpit';
 
 interface CitySelection extends City {
   selected: boolean;
@@ -34,8 +41,8 @@ interface CitySelection extends City {
 
 export default function MeetingPlannerPage() {
   const [citiesList, setCitiesList] = useState<CitySelection[]>([]);
-  const [showResults, setShowResults] = useState(false);
   const [priorityMode, setPriorityMode] = useState<'equal' | 'early' | 'client'>('equal');
+  const [activeTab, setActiveTab] = useState<'timeline' | 'suggestions'>('timeline');
   const [copiedTop, setCopiedTop] = useState(false);
 
   useEffect(() => {
@@ -45,7 +52,6 @@ export default function MeetingPlannerPage() {
       .map((c) => ({ ...c, selected: true }));
     if (defaults.length >= 2) {
       setCitiesList(defaults);
-      setShowResults(true);
     }
   }, []);
 
@@ -59,14 +65,8 @@ export default function MeetingPlannerPage() {
     setCitiesList(citiesList.filter((c) => c.id !== cityId));
   };
 
-  const calculateMeetingTimes = () => {
-    if (citiesList.length >= 2) {
-      setShowResults(true);
-    }
-  };
-
   const activeCities = citiesList.filter((c) => c.selected);
-  const rawSuggestions = findBestMeetingTimes(activeCities);
+  const rawSuggestions = activeCities.length >= 2 ? findBestMeetingTimes(activeCities) : [];
   const meetingSuggestions = rawSuggestions.slice().sort((a, b) => {
     if (priorityMode === 'early') return a.time.localeCompare(b.time);
     if (priorityMode === 'client') return b.overlapHours - a.overlapHours || b.time.localeCompare(a.time);
@@ -140,207 +140,185 @@ export default function MeetingPlannerPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="meeting-planner" />}
       >
-
-      {/* City Selection */}
-      <Card className="max-w-3xl mx-auto mb-8">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Add Participants ({citiesList.length} cities)
-          </CardTitle>
-          <SaveToDashboardLink href="/dashboard/scrubber" label="Save to Dashboard" />
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Search */}
-          <CitySearch
-            placeholder="Search for a city..."
-            redirectOnClick={false}
-            onSelect={addCity}
+        <CockpitFrame>
+          <CockpitHeader
+            title="Meeting Planner"
+            meta={`${citiesList.length} participants · ${meetingSuggestions.length} overlapping slots`}
+            actions={<SaveToDashboardLink href="/dashboard/scrubber" label="Save" className="h-9" />}
           />
 
-          {/* Selected Cities */}
-          {citiesList.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-sm font-medium text-muted-foreground">
-                Selected Cities
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CockpitSubBar>
+            <CockpitTabs
+              ariaLabel="Meeting planner views"
+              active={activeTab}
+              onChange={setActiveTab}
+              items={[
+                { id: 'timeline', label: '24h Timeline', count: activeCities.length },
+                { id: 'suggestions', label: 'Top Suggestions', count: Math.min(meetingSuggestions.length, 12) },
+              ]}
+            />
+            <div className="flex flex-wrap gap-1">
+              {[
+                { id: 'equal', label: 'Equal Fairness' },
+                { id: 'early', label: 'Protect Early' },
+                { id: 'client', label: 'Client-First' },
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setPriorityMode(mode.id as 'equal' | 'early' | 'client')}
+                  className={priorityMode === mode.id ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+          </CockpitSubBar>
+
+          <div className="p-4 space-y-4">
+            {/* Search + Participant chips */}
+            <div className="space-y-2.5">
+              <CitySearch
+                variant="cockpit"
+                placeholder="Add a participant city..."
+                redirectOnClick={false}
+                onSelect={addCity}
+              />
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 {citiesList.map((city) => (
-                  <div
+                  <span
                     key={city.id}
-                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/50"
+                    className="inline-flex h-7 items-center gap-1.5 border border-white/25 bg-neutral-900 px-2.5 text-xs text-white"
                   >
-                    <div>
-                      <div className="font-medium">{city.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {getTimezoneAbbreviation(city.timezone)} | {city.timezone}
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
+                    <span>{city.name}</span>
+                    <span className="font-mono text-[10px] text-neutral-400">
+                      {getTimezoneAbbreviation(city.timezone)}
+                    </span>
+                    <button
+                      type="button"
                       onClick={() => removeCity(city.id)}
+                      aria-label={`Remove ${city.name}`}
+                      className="text-neutral-500 hover:text-white"
                     >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
                 ))}
+                {['london', 'new-york', 'tokyo', 'dubai', 'sydney', 'singapore', 'paris', 'berlin'].map((id) => {
+                  const city = cities.find((c) => c.id === id);
+                  if (!city || citiesList.some((c) => c.id === id)) return null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => addCity(city)}
+                      className={COCKPIT_CHIP_CLS}
+                    >
+                      <Plus className="h-2.5 w-2.5" />
+                      {city.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          {/* Add Popular Cities */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium text-muted-foreground">
-              Quick Add Popular Cities
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {['london', 'new-york', 'tokyo', 'dubai', 'sydney', 'singapore', 'paris', 'berlin'].map((id) => {
-                const city = cities.find((c) => c.id === id);
-                if (!city || citiesList.some((c) => c.id === id)) return null;
-                return (
-                  <Badge
-                    key={id}
-                    variant="outline"
-                    className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"
-                    onClick={() => addCity(city)}
-                  >
-                    <Plus className="h-3 w-3 mr-1" />
-                    {city.name}
-                  </Badge>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Calculate Button */}
-          <Button
-            onClick={calculateMeetingTimes}
-            disabled={citiesList.length < 2}
-            className="w-full"
-          >
-            <CalendarDays className="mr-2 h-4 w-4" />
-            Find Best Meeting Times
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Results */}
-      {showResults && citiesList.length >= 2 && (
-        <div className="max-w-3xl mx-auto space-y-6">
-          {/* Visual Timeline */}
-          <Card>
-            <CardHeader>
-              <CardTitle>24-Hour Timeline (All Cities)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
+            {activeCities.length < 2 ? (
+              <div className="border border-white/10 bg-neutral-900/30 p-8 text-center text-xs text-neutral-400">
+                Add at least 2 cities to visualize overlap and calculate meeting windows.
+              </div>
+            ) : activeTab === 'timeline' ? (
+              <div className="border border-white/10 bg-neutral-900/30 p-4 space-y-3">
                 {activeCities.map((city) => (
                   <div key={city.id}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium">{city.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {city.businessHoursStart} - {city.businessHoursEnd}
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-medium text-white">
+                        {city.name}{' '}
+                        <span className="font-mono text-[10px] text-neutral-500">
+                          {getTimezoneAbbreviation(city.timezone)}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] text-neutral-400">
+                        {city.businessHoursStart}–{city.businessHoursEnd}
                       </span>
                     </div>
-                    <div className="h-6 rounded-lg bg-muted relative overflow-hidden">
+                    <div className="relative h-6 overflow-hidden border border-white/10 bg-neutral-950">
                       {[0, 6, 12, 18, 24].map((h) => (
                         <div
                           key={h}
-                          className="absolute top-0 bottom-0 w-px bg-border"
+                          className="absolute top-0 bottom-0 w-px bg-white/10"
                           style={{ left: `${(h / 24) * 100}%` }}
                         />
                       ))}
                       <div
-                        className="absolute top-0 bottom-0 bg-primary/40 rounded"
+                        className="absolute top-0 bottom-0 bg-white/65"
                         style={{
-                          left: `${(parseInt(city.businessHoursStart) / 24) * 100}%`,
-                          width: `${((parseInt(city.businessHoursEnd) - parseInt(city.businessHoursStart)) / 24) * 100}%`,
+                          left: `${(parseInt(city.businessHoursStart, 10) / 24) * 100}%`,
+                          width: `${((parseInt(city.businessHoursEnd, 10) - parseInt(city.businessHoursStart, 10)) / 24) * 100}%`,
                         }}
                       />
                     </div>
                   </div>
                 ))}
+                <div className="flex justify-between font-mono text-[10px] text-neutral-500 pt-1">
+                  <span>00:00</span>
+                  <span>06:00</span>
+                  <span>12:00</span>
+                  <span>18:00</span>
+                  <span>24:00</span>
+                </div>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Meeting Suggestions */}
-          <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <CardTitle>Recommended Meeting Times</CardTitle>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'equal', label: 'Equal Fairness' },
-                  { id: 'early', label: 'Protect Early Birds' },
-                  { id: 'client', label: 'Client-First' },
-                ].map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setPriorityMode(mode.id as 'equal' | 'early' | 'client')}
-                    className={`border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      priorityMode === mode.id
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-border text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
+            ) : meetingSuggestions.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-white/10 border border-white/10">
+                {meetingSuggestions.slice(0, 12).map((suggestion, i) => (
+                  <div key={i} className="bg-neutral-950 p-3.5 space-y-1">
+                    <div className="font-mono text-sm font-bold text-white tabular-nums">
+                      {suggestion.time}
+                    </div>
+                    <div className="text-[11px] text-emerald-400">
+                      {suggestion.overlapHours}h overlap
+                    </div>
+                  </div>
                 ))}
               </div>
-            </CardHeader>
-            <CardContent>
-              {meetingSuggestions.length > 0 ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Check className="h-4 w-4 text-green-500" />
-                      All times shown are within business hours for all selected cities
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={copyTopThree}>
-                        {copiedTop ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-                        {copiedTop ? 'Copied Top 3' : 'Copy Top 3 Options'}
-                      </Button>
-                      <Button size="sm" asChild variant="outline">
-                        <Link href="/poll">
-                          <Vote className="mr-1.5 h-3.5 w-3.5" />
-                          Send Top 3 to Poll
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {meetingSuggestions.slice(0, 12).map((suggestion, i) => (
-                      <div
-                        key={i}
-                        className="p-4 rounded-lg border bg-green-500/10 border-green-500/30"
-                      >
-                        <div className="font-semibold">{suggestion.time}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {suggestion.overlapHours}h of overlap available
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <AlertCircle className="h-12 w-12 text-orange-500 mx-auto mb-4" />
-                  <h3 className="font-semibold mb-2">No Overlapping Hours Found</h3>
-                  <p className="text-muted-foreground">
-                    The selected cities don&apos;t have overlapping business hours.
-                    Try selecting cities in nearer time zones, or consider flexible
-                    meeting times outside standard hours.
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            ) : (
+              <div className="border border-white/10 bg-neutral-900/30 p-6 text-center space-y-2">
+                <AlertCircle className="h-6 w-6 text-amber-400 mx-auto" />
+                <p className="text-xs font-semibold text-white">No Overlapping Business Hours</p>
+                <p className="text-xs text-neutral-400">
+                  Selected cities don’t share standard office hours. Consider flexible or async check-ins.
+                </p>
+              </div>
+            )}
+          </div>
 
+          <CockpitFooterBar
+            left={
+              <span>
+                {meetingSuggestions.length > 0
+                  ? `Showing ${Math.min(meetingSuggestions.length, 12)} shared slots · Priority: ${priorityMode}`
+                  : 'Adjust participants to find overlap'}
+              </span>
+            }
+            right={
+              <>
+                <button
+                  type="button"
+                  onClick={copyTopThree}
+                  disabled={!meetingSuggestions.length}
+                  className={COCKPIT_BTN_GHOST}
+                >
+                  {copiedTop ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedTop ? 'Copied Top 3' : 'Copy Top 3'}
+                </button>
+                <Link href="/poll" className={COCKPIT_BTN_PRIMARY}>
+                  <Vote className="h-3.5 w-3.5" />
+                  Send Top 3 to Poll
+                </Link>
+              </>
+            }
+          />
+        </CockpitFrame>
       </FocusToolShell>
     </main>
   );

@@ -2,9 +2,19 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { findZoneTransitionsForYear } from '@/lib/dst-radar';
 import { cities } from '@/lib/timezone-data';
 import { observesDST } from '@/lib/timezone-utils';
+import {
+  CockpitFrame,
+  CockpitHeader,
+  CockpitSubBar,
+  CockpitTabs,
+  COCKPIT_CHIP_CLS,
+  COCKPIT_CHIP_ACTIVE_CLS,
+  COCKPIT_BTN_PRIMARY,
+} from '@/components/tool-cockpit';
 
 const TRACKED = [
   { label: 'New York (US)', tz: 'America/New_York' },
@@ -18,6 +28,7 @@ export function DstCountdownStrip() {
   const [year, setYear] = useState(2026);
   const [todayIso, setTodayIso] = useState('2026-01-01');
   const [dstFilter, setDstFilter] = useState<'all' | 'dst' | 'no-dst'>('all');
+  const [activeTab, setActiveTab] = useState<'countdown' | 'countries'>('countdown');
 
   useEffect(() => {
     const now = new Date();
@@ -54,89 +65,106 @@ export function DstCountdownStrip() {
   }, [dstFilter]);
 
   return (
-    <section className="mb-8 rounded-xl border border-border bg-card p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Next 4 Global Clock Changes</h2>
-          <p className="text-xs text-muted-foreground">Live countdown computed directly from IANA rules.</p>
-        </div>
-        <div className="flex gap-1.5">
-          {[2026, 2027, 2028].map((y) => (
-            <button
-              key={y}
-              type="button"
-              onClick={() => setYear(y)}
-              className={`border px-2.5 py-1 font-mono text-xs ${
-                year === y ? 'border-foreground bg-foreground text-background font-semibold' : 'border-border text-muted-foreground'
-              }`}
-            >
-              {y}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {nextFour.length === 0 ? (
-          <p className="text-xs text-muted-foreground col-span-full">No remaining transitions in {year}. Select {year + 1} above.</p>
-        ) : (
-          nextFour.map((item) => (
-            <div key={`${item.label}-${item.dateIso}`} className="border border-border bg-muted/30 p-3.5 space-y-1">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-foreground truncate">{item.label}</span>
-                <span className="font-mono text-[11px] bg-foreground text-background px-1.5 py-0.5 font-bold shrink-0">
-                  {item.daysUntil === 0 ? 'Today' : `${item.daysUntil}d`}
-                </span>
-              </div>
-              <p className="font-mono text-sm font-bold text-foreground">{item.dateIso}</p>
-              <p className="text-[11px] text-muted-foreground">
-                {item.direction} · {item.fromOffsetStr} → {item.toOffsetStr}
-              </p>
+    <CockpitFrame>
+      <CockpitHeader
+        title="DST Transition Console"
+        meta="Live countdowns computed directly from IANA rules."
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="inline-flex border border-white/15 bg-neutral-950 p-0.5 text-[11px]">
+              {[2026, 2027, 2028].map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setYear(y)}
+                  className={`px-2 py-1 font-mono tabular-nums transition-colors ${
+                    year === y
+                      ? 'bg-white text-neutral-950 font-semibold'
+                      : 'text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {y}
+                </button>
+              ))}
             </div>
-          ))
-        )}
-      </div>
+            <Link href="/tools/dst-mismatch-radar" className={COCKPIT_BTN_PRIMARY}>
+              Open Radar
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        }
+      />
 
-      {/* Country DST Filter */}
-      <div className="border-t border-border pt-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Browse countries by DST rule</span>
-          <div className="flex gap-1.5">
+      <CockpitSubBar>
+        <CockpitTabs
+          ariaLabel="DST views"
+          active={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'countdown', label: 'Next 4 Changes', count: nextFour.length },
+            { id: 'countries', label: 'Countries Index', count: filteredCountries.length },
+          ]}
+        />
+        {activeTab === 'countries' && (
+          <div className="flex flex-wrap gap-1">
             {[
               { id: 'all', label: 'All' },
               { id: 'dst', label: 'Observes DST' },
-              { id: 'no-dst', label: 'Never Changes' },
+              { id: 'no-dst', label: 'No DST' },
             ].map((chip) => (
               <button
                 key={chip.id}
                 type="button"
                 onClick={() => setDstFilter(chip.id as 'all' | 'dst' | 'no-dst')}
-                className={`border px-2.5 py-0.5 text-[11px] font-medium ${
-                  dstFilter === chip.id
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-border text-muted-foreground hover:text-foreground'
-                }`}
+                className={dstFilter === chip.id ? COCKPIT_CHIP_ACTIVE_CLS : COCKPIT_CHIP_CLS}
               >
                 {chip.label}
               </button>
             ))}
           </div>
+        )}
+      </CockpitSubBar>
+
+      {activeTab === 'countdown' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/10">
+          {nextFour.length === 0 ? (
+            <div className="col-span-full bg-neutral-950 px-4 py-8 text-center text-xs text-neutral-400">
+              No remaining transitions in {year}. Select {year + 1} above.
+            </div>
+          ) : (
+            nextFour.map((item) => (
+              <div key={`${item.label}-${item.dateIso}`} className="bg-neutral-950 p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-semibold text-white">{item.label}</span>
+                  <span className="shrink-0 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-neutral-950 tabular-nums">
+                    {item.daysUntil === 0 ? 'Today' : `${item.daysUntil}d`}
+                  </span>
+                </div>
+                <p className="font-mono text-base font-bold text-white tabular-nums">{item.dateIso}</p>
+                <p className="font-mono text-[11px] text-neutral-400">
+                  {item.direction} · {item.fromOffsetStr} → {item.toOffsetStr}
+                </p>
+              </div>
+            ))
+          )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+      ) : (
+        <div className="p-4 flex flex-wrap gap-1.5 bg-neutral-950">
           {filteredCountries.map((item) => (
             <Link
               key={item.country}
               href={`/clock/${item.slug}`}
-              className={`border px-2 py-0.5 text-[11px] transition-colors hover:border-foreground ${
+              className={`border px-2.5 py-1 text-[11px] transition-colors hover:border-white/50 hover:text-white ${
                 item.usesDst
-                  ? 'border-border bg-muted/40 text-foreground'
-                  : 'border-border/70 bg-transparent text-muted-foreground'
+                  ? 'border-white/20 bg-neutral-900 text-neutral-200'
+                  : 'border-white/10 bg-transparent text-neutral-500'
               }`}
             >
               {item.country}
             </Link>
           ))}
         </div>
-      </div>
-    </section>
+      )}
+    </CockpitFrame>
   );
 }
