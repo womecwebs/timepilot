@@ -5,11 +5,13 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'TimePilot — Global Time Zone & Scheduling Platform',
     short_name: 'TimePilot',
     description:
-      'World clocks, date-aware time zone converter, fair meeting planner, jet lag calculator, and live weather.',
+      'World clocks, date-aware time zone converter, 24h meeting scrubber, persistent team rosters, jet lag planner, and live weather.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#171717',
+    orientation: 'any',
+    background_color: '#0a0a0a',
+    theme_color: '#0a0a0a',
+    categories: ['productivity', 'utilities', 'travel'],
     icons: [
       {
         src: '/icon.svg',

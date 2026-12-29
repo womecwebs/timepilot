@@ -1,13 +1,14 @@
 /**
  * Persistence adapter contract for TimePilot.
  *
- * Phase 3 runs 100% locally via LocalStorageAdapter (zero login required).
- * Phase 5 can drop in a SupabaseAdapter implementing this exact interface
- * backed by /supabase/migrations/* without rebuilding UI components.
+ * Local-first by default via LocalStorageAdapter (zero login required).
+ * SupabaseStorageAdapter implements this exact interface backed by
+ * /supabase/migrations/* so cloud sync activates with zero UI rewrites.
  */
 
 export type ClockFormat = '12h' | '24h';
 export type SnippetFormat = 'slack' | 'discord' | 'email' | 'markdown';
+export type PollChoice = 'yes' | 'maybe' | 'no';
 
 export interface UserPreferences {
   clockFormat: ClockFormat;
@@ -37,13 +38,85 @@ export interface CreatorDropRecord {
   updatedAt: string;
 }
 
+export interface TeamMemberRecord {
+  id: string;
+  name: string;
+  role: string;
+  citySlug: string;
+  ianaTimezone: string;
+  workStart: string; // HH:MM
+  workEnd: string; // HH:MM
+  workdays: number[]; // 0=Sun..6=Sat
+  handoffNote?: string;
+}
+
+export interface TeamRecord {
+  id: string;
+  name: string;
+  shareSlug: string;
+  notes?: string;
+  members: TeamMemberRecord[];
+  updatedAt: string;
+}
+
+export interface PollVoteRecord {
+  id: string;
+  voterName: string;
+  voterTimezone: string;
+  choices: Record<string, PollChoice>; // ISO UTC timestamp -> choice
+  createdAt: string;
+}
+
+export interface MeetingPollRecord {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string;
+  durationMinutes: number;
+  candidateSlots: string[]; // ISO UTC timestamps
+  status: 'open' | 'closed' | 'finalized';
+  finalizedSlot?: string;
+  expiresAt: string;
+  votes: PollVoteRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TimePilotStorageAdapter {
   getPreferences(): UserPreferences;
   savePreferences(patch: Partial<UserPreferences>): UserPreferences;
+
   listSavedSchedules(): SavedScheduleRecord[];
-  saveSchedule(record: Omit<SavedScheduleRecord, 'id' | 'updatedAt'> & { id?: string }): SavedScheduleRecord;
+  saveSchedule(
+    record: Omit<SavedScheduleRecord, 'id' | 'updatedAt'> & { id?: string }
+  ): SavedScheduleRecord;
   deleteSchedule(id: string): void;
+
   listCreatorDrops(): CreatorDropRecord[];
-  saveCreatorDrop(record: Omit<CreatorDropRecord, 'id' | 'updatedAt'> & { id?: string }): CreatorDropRecord;
+  saveCreatorDrop(
+    record: Omit<CreatorDropRecord, 'id' | 'updatedAt'> & { id?: string }
+  ): CreatorDropRecord;
   deleteCreatorDrop(id: string): void;
+
+  listTeams(): TeamRecord[];
+  saveTeam(
+    record: Omit<TeamRecord, 'id' | 'shareSlug' | 'updatedAt'> & { id?: string; shareSlug?: string }
+  ): TeamRecord;
+  deleteTeam(id: string): void;
+
+  listPolls(): MeetingPollRecord[];
+  getPoll(slug: string): MeetingPollRecord | null;
+  createPoll(
+    record: Omit<MeetingPollRecord, 'id' | 'slug' | 'votes' | 'createdAt' | 'updatedAt' | 'status'> & {
+      id?: string;
+      slug?: string;
+      votes?: PollVoteRecord[];
+      status?: MeetingPollRecord['status'];
+    }
+  ): MeetingPollRecord;
+  submitPollVote(
+    slug: string,
+    vote: Omit<PollVoteRecord, 'id' | 'createdAt'>
+  ): MeetingPollRecord | null;
+  deletePoll(slug: string): void;
 }

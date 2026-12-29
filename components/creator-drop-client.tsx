@@ -46,10 +46,13 @@ export function CreatorDropClient() {
   const [timeStr, setTimeStr] = useState('14:00');
   const [audienceSlugs, setAudienceSlugs] = useState<string[]>([...TOP_AUDIENCE_CITY_SLUGS]);
   const [clockFormat, setClockFormat] = useState<ClockFormat>('12h');
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [origin, setOrigin] = useState<string>(SITE_URL);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
+    setNowMs(Date.now());
+    setOrigin(window.location.origin);
     const prefs = localStorageAdapter.getPreferences();
     setClockFormat(prefs.clockFormat);
 
@@ -104,7 +107,13 @@ export function CreatorDropClient() {
   }, [dateStr, timeStr, hostCity]);
 
   const eventInstant = useMemo(() => new Date(eventUnix * 1000), [eventUnix]);
-  const countdown = useMemo(() => formatCountdownParts(eventUnix, nowMs), [eventUnix, nowMs]);
+  const countdown = useMemo(
+    () =>
+      nowMs !== null
+        ? formatCountdownParts(eventUnix, nowMs)
+        : { days: 0, hours: 0, minutes: 0, seconds: 0, isPast: false },
+    [eventUnix, nowMs]
+  );
 
   const audienceCities = useMemo(
     () =>
@@ -138,7 +147,6 @@ export function CreatorDropClient() {
   }, [audienceCities, eventInstant, hostCity, clockFormat]);
 
   const shareUrl = useMemo(() => {
-    const origin = typeof window === 'undefined' ? SITE_URL : window.location.origin;
     const params = new URLSearchParams({
       title: title.trim() || 'Global Premiere Live',
       at: String(eventUnix),
@@ -146,7 +154,7 @@ export function CreatorDropClient() {
       platform,
     });
     return `${origin}/tools/creator-drop-planner?${params}`;
-  }, [title, eventUnix, hostCity.citySlug, platform]);
+  }, [origin, title, eventUnix, hostCity.citySlug, platform]);
 
   const platformLabel =
     CREATOR_PLATFORMS.find((p) => p.id === platform)?.label || 'Community Event';

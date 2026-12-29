@@ -15,6 +15,8 @@ const entries = [
   { label: 'Creator Drop Planner', href: '/tools/creator-drop-planner', type: 'Tool' },
   { label: 'DST Mismatch Radar', href: '/tools/dst-mismatch-radar', type: 'Tool' },
   { label: 'International Business Days Calculator', href: '/tools/business-days-calculator', type: 'Tool' },
+  { label: 'Async Meeting Polls (No Login)', href: '/poll', type: 'Tool' },
+  { label: 'Free Embeddable Widgets', href: '/widgets', type: 'Widget' },
   ...cities.map((city) => ({
     label: `Time and scheduling in ${city.name}`,
     href: `/clock/${city.citySlug}`,

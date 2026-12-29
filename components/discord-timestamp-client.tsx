@@ -43,10 +43,11 @@ export function DiscordTimestampClient() {
   const [announcementTitle, setAnnouncementTitle] = useState('Live Stream Starts Soon');
   const [includeLiveLink, setIncludeLiveLink] = useState(true);
   const [clockFormat, setClockFormat] = useState<ClockFormat>('24h');
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
+    setNowMs(Date.now());
     const prefs = localStorageAdapter.getPreferences();
     setClockFormat(prefs.clockFormat);
 
@@ -292,7 +293,7 @@ export function DiscordTimestampClient() {
               unixSeconds,
               fmt.code as DiscordStyleCode,
               timezone,
-              nowMs,
+              nowMs ?? unixSeconds * 1000,
               clockFormat === '12h'
             );
             const isCopied = copiedKey === fmt.code;

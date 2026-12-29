@@ -61,13 +61,25 @@ assert(
   'Staged /airport and /country hub indexing flags must remain false during Phase 4.'
 );
 assert(
-  !sitemap.includes('/airport/') && !sitemap.includes('/country/'),
-  'Staged /airport and /country hubs must not be submitted in sitemap.ts yet.'
+  !sitemap.includes('/airport/') && !sitemap.includes('/country/') && !sitemap.includes("'/poll"),
+  'Staged /airport, /country hubs and private /poll routes must not be submitted in sitemap.ts.'
 );
+
+const pollPage = await read('app/poll/page.tsx');
+const pollSlugPage = await read('app/poll/[slug]/page.tsx');
+assert(
+  pollPage.includes('index: false') && pollSlugPage.includes('index: false'),
+  'Private /poll routes must keep robots noindex, nofollow.'
+);
+try {
+  await access(join(root, 'public/sw.js'));
+} catch {
+  failures.push('Required PWA service worker missing: public/sw.js');
+}
 
 if (failures.length) {
   console.error(failures.map(item => `- ${item}`).join('\n'));
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected Phase 4 sitemap total: 286 canonical URLs.');
+console.log('SEO source verification passed. Expected Phase 5 sitemap total: 286 canonical URLs.');

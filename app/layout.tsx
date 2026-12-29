@@ -6,6 +6,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { AffiliateDisclaimerBar } from '@/components/affiliate-rotating-banner';
 import { TravelPopup } from '@/components/travel-popup';
+import { PwaRegister } from '@/components/pwa-register';
 import { Toaster } from '@/components/ui/sonner';
 import {
   generateOrganizationSchema,
@@ -134,6 +135,7 @@ export default function RootLayout({
             <Footer />
           </div>
           <TravelPopup />
+          <PwaRegister />
           <Toaster position="top-right" />
         </ThemeProvider>
       </body>
