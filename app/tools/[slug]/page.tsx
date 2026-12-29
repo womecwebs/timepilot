@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { SchedulingWorkbench } from '@/components/scheduling-workbench';
 import { SchedulingSidebar } from '@/components/scheduling-sidebar';
 import { ToolSpecialistPanel } from '@/components/tool-specialist-panel';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100 } from '@/components/ad-units';
 import { getSchedulingTool, schedulingTools } from '@/lib/tool-content';
 import {
@@ -51,6 +53,16 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     ]),
     generateFAQSchema(tool.faqs),
     generateArticleSchema(tool.title, tool.description, '2026-07-20', '2026-12-28', url),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: tool.title,
+      applicationCategory: 'UtilitiesApplication',
+      operatingSystem: 'Any',
+      url,
+      description: tool.description,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
   ];
 
   return (
@@ -63,98 +75,102 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         />
       ))}
 
-      <main className="container mx-auto max-w-7xl px-4 py-10">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted-foreground"
-        >
-          <Link href="/" className="hover:text-foreground transition-colors">
-            Home
-          </Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/tools" className="hover:text-foreground transition-colors">
-            Tools
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="text-foreground">{tool.title}</span>
-        </nav>
+      <main className="w-full">
+        {/* Landing Title & Description (Transitions into Desktop Focus Mode on scroll) */}
+        <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted-foreground"
+          >
+            <Link href="/" className="hover:text-foreground transition-colors">
+              Home
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href="/tools" className="hover:text-foreground transition-colors">
+              Tools
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-foreground">{tool.title}</span>
+          </nav>
 
-        <header className="mt-6 max-w-4xl">
-          <p className="text-xs font-medium text-muted-foreground">
-            Interactive Scheduling Tool · IANA Timezone Engine
-          </p>
-          <h1 className="mt-2 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground [text-wrap:balance]">
-            {tool.title}
-          </h1>
-          <p className="mt-3 text-base sm:text-lg leading-relaxed text-muted-foreground">
-            {tool.intro}
-          </p>
-        </header>
+          <header className="mt-5 max-w-4xl">
+            <p className="text-xs font-medium text-muted-foreground">
+              Interactive Scheduling Tool · IANA Timezone Engine
+            </p>
+            <h1 className="mt-2 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground [text-wrap:balance]">
+              {tool.title}
+            </h1>
+            <p className="mt-3 text-base sm:text-lg leading-relaxed text-muted-foreground">
+              {tool.intro}
+            </p>
+          </header>
+        </section>
 
-        <AdLeaderboard728x90 startIndex={0} className="mt-8" />
+        <FocusToolShell
+          banner={<AdLeaderboard728x90 startIndex={0} />}
+          sidebar={<SchedulingSidebar current={slug} startIndex={1} />}
+          belowFold={
+            <div className="max-w-4xl space-y-12 pt-8">
+              <ToolSpecialistPanel purpose={tool.purpose} />
 
-        <div className="mt-9 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-10 items-start">
-          <div className="min-w-0 space-y-12">
-            <SchedulingWorkbench purpose={tool.purpose} />
-            <ToolSpecialistPanel purpose={tool.purpose} />
+              <section className="space-y-8 border-t border-border pt-8">
+                <div className="space-y-3">
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                    {tool.guideHeading}
+                  </h2>
+                  <p className="max-w-3xl text-[15px] sm:text-base leading-[1.75] text-muted-foreground">
+                    {tool.guideBody}
+                  </p>
+                </div>
 
-            {/* Styled directly without @tailwindcss/typography so prose renders crisply */}
-            <section className="space-y-8 border-t border-border pt-8">
-              <div className="space-y-3">
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  {tool.guideHeading}
+                <div className="space-y-3">
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    Recommended workflow
+                  </h2>
+                  <ol className="ml-5 list-decimal space-y-2.5 text-[15px] sm:text-base leading-relaxed text-muted-foreground">
+                    {tool.steps.map((step) => (
+                      <li key={step} className="pl-1">
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="border border-border bg-muted/30 p-5 sm:p-6 space-y-2">
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">
+                    Common mistake to watch for
+                  </h2>
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-muted-foreground">
+                    {tool.mistakes}
+                  </p>
+                </div>
+              </section>
+
+              <AdBanner320x100 startIndex={3} className="my-6" />
+
+              <section className="border-t border-border pt-8">
+                <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                  Frequently asked questions
                 </h2>
-                <p className="max-w-3xl text-[15px] sm:text-base leading-[1.75] text-muted-foreground">
-                  {tool.guideBody}
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                  Recommended workflow
-                </h2>
-                <ol className="ml-5 list-decimal space-y-2.5 text-[15px] sm:text-base leading-relaxed text-muted-foreground">
-                  {tool.steps.map((step) => (
-                    <li key={step} className="pl-1">
-                      {step}
-                    </li>
+                <div className="mt-4 space-y-3">
+                  {tool.faqs.map((faq) => (
+                    <details key={faq.question} className="border border-border bg-card p-5">
+                      <summary className="cursor-pointer text-sm sm:text-base font-semibold text-foreground">
+                        {faq.question}
+                      </summary>
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                        {faq.answer}
+                      </p>
+                    </details>
                   ))}
-                </ol>
-              </div>
-
-              <div className="rounded-lg border border-border bg-muted/30 p-5 sm:p-6 space-y-2">
-                <h2 className="text-base sm:text-lg font-semibold text-foreground">
-                  Common mistake to watch for
-                </h2>
-                <p className="text-sm sm:text-[15px] leading-relaxed text-muted-foreground">
-                  {tool.mistakes}
-                </p>
-              </div>
-            </section>
-
-            <AdBanner320x100 startIndex={3} className="my-6" />
-
-            <section className="border-t border-border pt-8">
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                Frequently asked questions
-              </h2>
-              <div className="mt-4 space-y-3">
-                {tool.faqs.map((faq) => (
-                  <details key={faq.question} className="rounded-lg border border-border bg-card p-5">
-                    <summary className="cursor-pointer text-sm sm:text-base font-semibold text-foreground">
-                      {faq.question}
-                    </summary>
-                    <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                      {faq.answer}
-                    </p>
-                  </details>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <SchedulingSidebar current={slug} />
-        </div>
+                </div>
+              </section>
+            </div>
+          }
+          relatedTools={<DarkRelatedToolsGrid currentSlug={slug} />}
+        >
+          <SchedulingWorkbench purpose={tool.purpose} />
+        </FocusToolShell>
       </main>
     </>
   );

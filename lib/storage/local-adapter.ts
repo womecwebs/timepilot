@@ -4,12 +4,15 @@ import type {
   MeetingPollRecord,
   PollChoice,
   PollVoteRecord,
+  RotationEntryRecord,
   SavedScheduleRecord,
   SnippetFormat,
+  TeamActivityRecord,
   TeamMemberRecord,
   TeamRecord,
   TimePilotStorageAdapter,
   UserPreferences,
+  WorkspaceMemberRecord,
 } from './types';
 
 export const CLOCK_FORMAT_KEY = 'timepilot-clock-format';
@@ -18,6 +21,9 @@ const SCHEDULES_KEY = 'timepilot-saved-schedules';
 const DROPS_KEY = 'timepilot-creator-drops';
 const TEAMS_KEY = 'timepilot-teams';
 const POLLS_KEY = 'timepilot-meeting-polls';
+const ACTIVITY_KEY = 'timepilot-team-activity';
+const ROTATION_KEY = 'timepilot-rotation-history';
+const WORKSPACE_MEMBERS_KEY = 'timepilot-workspace-members';
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   clockFormat: '24h',
@@ -420,6 +426,85 @@ export class LocalStorageAdapter implements TimePilotStorageAdapter {
   deletePoll(slug: string): void {
     const next = this.listPolls().filter((p) => p.slug !== slug);
     writeJson(POLLS_KEY, next);
+  }
+
+  listTeamActivity(teamId?: string): TeamActivityRecord[] {
+    const list = readJson<TeamActivityRecord[]>(ACTIVITY_KEY, []);
+    const safe = Array.isArray(list) ? list : [];
+    return teamId ? safe.filter((item) => item.teamId === teamId) : safe;
+  }
+
+  addTeamActivity(record: Omit<TeamActivityRecord, 'id' | 'createdAt'>): TeamActivityRecord {
+    const list = this.listTeamActivity();
+    const created: TeamActivityRecord = {
+      ...record,
+      id: generateId(),
+      createdAt: new Date().toISOString(),
+    };
+    writeJson(ACTIVITY_KEY, [created, ...list].slice(0, 60));
+    return created;
+  }
+
+  listRotationHistory(teamId?: string): RotationEntryRecord[] {
+    const list = readJson<RotationEntryRecord[]>(ROTATION_KEY, []);
+    const safe = Array.isArray(list) ? list : [];
+    return teamId ? safe.filter((item) => item.teamId === teamId) : safe;
+  }
+
+  addRotationEntry(record: Omit<RotationEntryRecord, 'id' | 'createdAt'>): RotationEntryRecord {
+    const list = this.listRotationHistory();
+    const created: RotationEntryRecord = {
+      ...record,
+      id: generateId(),
+      createdAt: new Date().toISOString(),
+    };
+    writeJson(ROTATION_KEY, [created, ...list].slice(0, 50));
+    return created;
+  }
+
+  deleteRotationEntry(id: string): void {
+    writeJson(
+      ROTATION_KEY,
+      this.listRotationHistory().filter((item) => item.id !== id)
+    );
+  }
+
+  listWorkspaceMembers(teamId?: string): WorkspaceMemberRecord[] {
+    const list = readJson<WorkspaceMemberRecord[]>(WORKSPACE_MEMBERS_KEY, []);
+    const safe = Array.isArray(list) ? list : [];
+    return teamId ? safe.filter((item) => item.teamId === teamId) : safe;
+  }
+
+  inviteWorkspaceMember(
+    record: Omit<WorkspaceMemberRecord, 'id' | 'createdAt' | 'status'> & {
+      status?: WorkspaceMemberRecord['status'];
+    }
+  ): WorkspaceMemberRecord {
+    const list = this.listWorkspaceMembers();
+    const normalizedEmail = record.email.trim().toLowerCase();
+    const existing = list.find(
+      (item) => item.teamId === record.teamId && item.email.toLowerCase() === normalizedEmail
+    );
+    const saved: WorkspaceMemberRecord = {
+      id: existing?.id || generateId(),
+      teamId: record.teamId,
+      email: normalizedEmail,
+      role: record.role,
+      status: record.status || 'pending',
+      createdAt: existing?.createdAt || new Date().toISOString(),
+    };
+    writeJson(
+      WORKSPACE_MEMBERS_KEY,
+      [saved, ...list.filter((item) => item.id !== saved.id)].slice(0, 40)
+    );
+    return saved;
+  }
+
+  removeWorkspaceMember(id: string): void {
+    writeJson(
+      WORKSPACE_MEMBERS_KEY,
+      this.listWorkspaceMembers().filter((item) => item.id !== id)
+    );
   }
 }
 

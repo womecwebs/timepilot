@@ -11,7 +11,9 @@ import {
   Globe,
   Info,
 } from 'lucide-react';
-import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
+import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
 
 export const metadata: Metadata = {
   title: 'Daylight Saving Time Checker',
@@ -70,22 +72,57 @@ const noDSTCountries = [
 
 export default function DaylightSavingTimePage() {
   return (
-    <ToolWithSkyscraperLayout startIndex={4}>
-      {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
-          <SunDim className="h-8 w-8 text-primary" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+    <main className="w-full">
+      <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
+        <SunDim className="h-10 w-10 text-foreground mx-auto mb-3" />
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
           Daylight Saving Time Checker
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto">
           Find out when clocks change around the world. Different countries switch at
           different times, which can affect scheduling and meeting times.
         </p>
-      </div>
+      </section>
 
-      <AdLeaderboard728x90 startIndex={4} className="mb-8" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={4} />}
+        sidebar={<AdSkyscraper300x600 startIndex={4} />}
+        belowFold={
+          <div className="max-w-4xl space-y-6 pt-8">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Info className="h-5 w-5 text-primary" />
+                  About Daylight Saving Time
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm text-muted-foreground">
+                <p>
+                  <strong>What is DST?</strong> Daylight Saving Time is the practice of
+                  setting clocks forward by one hour during the warmer months to extend
+                  evening daylight.
+                </p>
+                <p>
+                  <strong>Why it matters:</strong> When scheduling meetings or calls with
+                  international contacts, be aware that time differences may temporarily
+                  change by an hour when one location observes DST but another does not.
+                </p>
+                <p>
+                  <strong>Common confusion:</strong> The US and Europe change dates at
+                  different times, meaning for about 3 weeks in spring and fall, the time
+                  difference between US and European cities is off by 1 hour from normal.
+                </p>
+                <p>
+                  <strong>Example:</strong> Normally, London is 5 hours ahead of New York.
+                  But during the DST transition period, it may temporarily be 4 or 6 hours
+                  due to the different change dates.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="daylight-saving-time" />}
+      >
 
       <div className="max-w-4xl mx-auto mb-10 rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -195,39 +232,7 @@ export default function DaylightSavingTimePage() {
         </div>
       </div>
 
-      {/* Info Card */}
-      <div className="max-w-4xl mx-auto">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Info className="h-5 w-5 text-primary" />
-              About Daylight Saving Time
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm text-muted-foreground">
-            <p>
-              <strong>What is DST?</strong> Daylight Saving Time is the practice of
-              setting clocks forward by one hour during the warmer months to extend
-              evening daylight.
-            </p>
-            <p>
-              <strong>Why it matters:</strong> When scheduling meetings or calls with
-              international contacts, be aware that time differences may temporarily
-              change by an hour when one location observes DST but another does not.
-            </p>
-            <p>
-              <strong>Common confusion:</strong> The US and Europe change dates at
-              different times, meaning for about 3 weeks in spring and fall, the time
-              difference between US and European cities is off by 1 hour from normal.
-            </p>
-            <p>
-              <strong>Example:</strong> Normally, London is 5 hours ahead of New York.
-              But during the DST transition period, it may temporarily be 4 or 6 hours
-              due to the different change dates.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

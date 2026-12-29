@@ -687,6 +687,83 @@ export const guides: GuideEntry[] = [
       { href: '/blog/how-to-beat-jet-lag-guide', label: 'Complete jet lag recovery guide' },
     ],
   },
+  {
+    slug: 'us-vs-europe-dst-mismatch-2027',
+    title: 'US vs Europe Clock Change 2027: Exact DST Mismatch Weeks',
+    description:
+      'Track every 2027 spring and autumn week when North America and Europe change clocks on different Sundays—plus London–New York offset shifts and .ics reminders.',
+    category: 'Seasonal Rules',
+    readTime: '7 min',
+    dateModified: '2026-12-29',
+    image: '/images/dashboard/dst-2027-cover.jpg',
+    imageAlt: 'Twin mechanical clockwork bezels emerging from silver twilight mist',
+    imageCaption: 'Twice every year, mismatched DST calendars quietly shift transatlantic meeting times by one hour.',
+    intro:
+      'In 2027, the United States and Europe change their clocks on different Sundays in both March and October. During those mismatch windows, New York and London sit 4 hours apart instead of the usual 5—breaking recurring invites for millions of remote workers unless anchored properly.',
+    keyTakeaways: [
+      'US spring-forward starts Sunday, March 14, 2027; UK & EU follow two weeks later on Sunday, March 28, 2027.',
+      'UK & EU fall back Sunday, October 31, 2027; the US falls back one week later on Sunday, November 7, 2027.',
+      'Use our DST Mismatch Radar to generate one-click .ics warning events for every recurring transatlantic call.',
+    ],
+    sections: [
+      {
+        heading: '2027 exact transatlantic DST transition dates',
+        paragraphs: [
+          'Bookmark these dates ahead of Q1 and Q4 planning cycles so sprint ceremonies, webinars, and executive syncs never slip unexpectedly:',
+        ],
+        table: {
+          caption: 'Official 2027 US vs UK/EU Daylight Saving Time mismatch windows',
+          headers: ['Window', 'Dates (2027)', 'New York ↔ London Gap', 'Who Shifted?'],
+          rows: [
+            ['Normal Winter', 'Jan 1 – Mar 13', '5 hours', 'Both on standard time (EST / GMT)'],
+            ['Spring Mismatch (2 wks)', 'Mar 14 – Mar 27', '4 hours', 'US moved to EDT; UK still on GMT'],
+            ['Normal Summer', 'Mar 28 – Oct 30', '5 hours', 'Both on daylight time (EDT / BST)'],
+            ['Autumn Mismatch (1 wk)', 'Oct 31 – Nov 6', '4 hours', 'UK moved to GMT; US still on EDT'],
+            ['Normal Winter', 'Nov 7 – Dec 31', '5 hours', 'Both back on standard time (EST / GMT)'],
+          ],
+        },
+      },
+      {
+        heading: 'How to fix recurring calendar invites before March 14',
+        paragraphs: [
+          'Whenever one side anchors a meeting to 09:00 America/New_York and attendees in Europe expect 14:00 Europe/London, the European attendees suddenly see 13:00 on their calendar for two full weeks in March. Conversely, a UTC-anchored meeting shifts local time for both regions.',
+        ],
+        bullets: [
+          'Agree in advance which hub owns the anchor clock (usually the larger team or external customer).',
+          'Add a single warning note to Slack or your team handoff feed inside the TimePilot Dashboard.',
+          'Check flights connecting through Heathrow, Frankfurt, or JFK on transition weekends—layover durations stay constant in UTC, not wall-clock labels.',
+        ],
+      },
+      {
+        heading: 'Regions that stay completely unchanged',
+        paragraphs: [
+          'Cities in Asia (Tokyo, Singapore, Mumbai, Manila, Seoul), the Middle East (Dubai, Doha), and most of Africa do not observe DST. Calls between Singapore and London shift by 1 hour for half the year purely because London moves.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: 'When is New York 4 hours behind London in 2027?',
+        answer:
+          'From March 14 to March 27, 2027 (2 weeks in spring) and from October 31 to November 6, 2027 (1 week in autumn).',
+      },
+      {
+        question: 'Why does the US switch clocks earlier than Europe?',
+        answer:
+          'Since 2007, US federal law starts DST on the second Sunday of March and ends on the first Sunday of November, whereas EU and UK rules keep the last Sundays of March and October.',
+      },
+      {
+        question: 'How do I prevent Discord or Slack reminders from showing the wrong hour?',
+        answer:
+          'Generate dynamic Discord tags like <t:UNIX:F> or copy date-aware snippets from our 24h Time Scrubber so every participant automatically sees their exact local hour.',
+      },
+    ],
+    related: [
+      { href: '/tools/dst-mismatch-radar', label: 'Interactive DST Mismatch Radar' },
+      { href: '/team-timezone-planner', label: 'Team Timezone Planner' },
+      { href: '/tools/discord-timestamp-generator', label: 'Discord Timestamp Generator' },
+    ],
+  },
 ];
 
 export function getGuide(slug: string): GuideEntry | undefined {

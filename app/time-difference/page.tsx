@@ -22,7 +22,9 @@ import {
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
-import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
+import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
 
 export default function TimeDifferencePage() {
   const [city1, setCity1] = useState<City | null>(null);
@@ -46,22 +48,61 @@ export default function TimeDifferencePage() {
   ) : null;
 
   return (
-    <ToolWithSkyscraperLayout startIndex={1}>
-      {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
-          <Calculator className="h-8 w-8 text-primary" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+    <main className="w-full">
+      <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
+        <Calculator className="h-10 w-10 text-foreground mx-auto mb-3" />
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
           Time Difference Calculator
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto">
           Calculate the exact time difference between two cities and find overlapping
           business hours for meetings and calls.
         </p>
-      </div>
+      </section>
 
-      <AdLeaderboard728x90 startIndex={1} className="mb-10" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={1} />}
+        sidebar={<AdSkyscraper300x600 startIndex={1} />}
+        belowFold={
+          <div className="max-w-3xl space-y-8 pt-6">
+            <AdBanner320x100 startIndex={4} />
+            <div>
+              <h2 className="text-xl font-bold mb-4">Popular Time Comparisons</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { c1: 'london', c2: 'new-york' },
+                  { c1: 'dubai', c2: 'singapore' },
+                  { c1: 'tokyo', c2: 'los-angeles' },
+                  { c1: 'sydney', c2: 'london' },
+                  { c1: 'paris', c2: 'tokyo' },
+                  { c1: 'mumbai', c2: 'london' },
+                  { c1: 'hong-kong', c2: 'new-york' },
+                  { c1: 'berlin', c2: 'san-francisco' },
+                ].map((pair) => {
+                  const city1Data = cities.find((c) => c.id === pair.c1);
+                  const city2Data = cities.find((c) => c.id === pair.c2);
+                  if (!city1Data || !city2Data) return null;
+                  return (
+                    <Link
+                      key={`${pair.c1}-${pair.c2}`}
+                      href={`/time-difference/${city1Data.citySlug}/${city2Data.citySlug}`}
+                      className="flex items-center justify-between p-4 border hover:border-primary transition-colors"
+                    >
+                      <div>
+                        <span className="font-medium">{city1Data.name}</span>
+                        <span className="text-muted-foreground mx-2">vs</span>
+                        <span className="font-medium">{city2Data.name}</span>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="time-difference" />}
+      >
 
       {/* Input Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -252,42 +293,7 @@ export default function TimeDifferencePage() {
         </div>
       )}
 
-      <AdBanner320x100 startIndex={4} className="my-10" />
-
-      {/* Popular Comparisons */}
-      <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl font-bold mb-4">Popular Time Comparisons</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            { c1: 'london', c2: 'new-york' },
-            { c1: 'dubai', c2: 'singapore' },
-            { c1: 'tokyo', c2: 'los-angeles' },
-            { c1: 'sydney', c2: 'london' },
-            { c1: 'paris', c2: 'tokyo' },
-            { c1: 'mumbai', c2: 'london' },
-            { c1: 'hong-kong', c2: 'new-york' },
-            { c1: 'berlin', c2: 'san-francisco' },
-          ].map((pair) => {
-            const city1Data = cities.find((c) => c.id === pair.c1);
-            const city2Data = cities.find((c) => c.id === pair.c2);
-            if (!city1Data || !city2Data) return null;
-            return (
-              <Link
-                key={`${pair.c1}-${pair.c2}`}
-                href={`/time-difference/${city1Data.citySlug}/${city2Data.citySlug}`}
-                className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
-              >
-                <div>
-                  <span className="font-medium">{city1Data.name}</span>
-                  <span className="text-muted-foreground mx-2">vs</span>
-                  <span className="font-medium">{city2Data.name}</span>
-                </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

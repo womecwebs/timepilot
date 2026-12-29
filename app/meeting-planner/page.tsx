@@ -19,7 +19,9 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
-import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
+import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
 
 interface CitySelection extends City {
   selected: boolean;
@@ -49,22 +51,45 @@ export default function MeetingPlannerPage() {
   const meetingSuggestions = findBestMeetingTimes(activeCities);
 
   return (
-    <ToolWithSkyscraperLayout startIndex={2}>
-      {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
-          <CalendarDays className="h-8 w-8 text-primary" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+    <main className="w-full">
+      <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
+        <CalendarDays className="h-10 w-10 text-foreground mx-auto mb-3" />
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
           Meeting Planner
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto">
           Find the best meeting times across multiple time zones. Add cities to see
           the most convenient times that work for everyone.
         </p>
-      </div>
+      </section>
 
-      <AdLeaderboard728x90 startIndex={2} className="mb-10" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={2} />}
+        sidebar={<AdSkyscraper300x600 startIndex={2} />}
+        belowFold={
+          <div className="max-w-3xl space-y-8 pt-6">
+            <AdBanner320x100 startIndex={5} />
+            <div>
+              <h2 className="text-xl font-bold mb-4">How to Use</h2>
+              <div className="space-y-4 text-muted-foreground">
+                <p>
+                  <strong className="text-foreground">1. Add cities:</strong> Search for or click
+                  to add cities where your meeting participants are located.
+                </p>
+                <p>
+                  <strong className="text-foreground">2. Review timeline:</strong> See a visual
+                  representation of business hours across all selected cities.
+                </p>
+                <p>
+                  <strong className="text-foreground">3. Select meeting time:</strong> Choose from
+                  the suggested times that work for everyone.
+                </p>
+              </div>
+            </div>
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="meeting-planner" />}
+      >
 
       {/* City Selection */}
       <Card className="max-w-3xl mx-auto mb-8">
@@ -231,26 +256,7 @@ export default function MeetingPlannerPage() {
         </div>
       )}
 
-      <AdBanner320x100 startIndex={5} className="my-10" />
-
-      {/* Instructions */}
-      <div className="max-w-3xl mx-auto mt-12">
-        <h2 className="text-xl font-bold mb-4">How to Use</h2>
-        <div className="space-y-4 text-muted-foreground">
-          <p>
-            <strong className="text-foreground">1. Add cities:</strong> Search for or click
-            to add cities where your meeting participants are located.
-          </p>
-          <p>
-            <strong className="text-foreground">2. Review timeline:</strong> See a visual
-            representation of business hours across all selected cities.
-          </p>
-          <p>
-            <strong className="text-foreground">3. Select meeting time:</strong> Choose from
-            the suggested times that work for everyone.
-          </p>
-        </div>
-      </div>
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

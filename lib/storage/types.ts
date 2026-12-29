@@ -82,6 +82,44 @@ export interface MeetingPollRecord {
   updatedAt: string;
 }
 
+export type TeamActivityType =
+  | 'handoff_note'
+  | 'member_updated'
+  | 'team_saved'
+  | 'poll_created'
+  | 'poll_finalized'
+  | 'rotation_logged'
+  | 'invite_sent';
+
+export interface TeamActivityRecord {
+  id: string;
+  teamId: string;
+  actorName: string;
+  actionType: TeamActivityType;
+  message: string;
+  createdAt: string;
+}
+
+export interface RotationEntryRecord {
+  id: string;
+  teamId: string;
+  meetingTitle: string;
+  meetingDate: string; // YYYY-MM-DD
+  burdensomeCitySlug: string;
+  burdensomeMemberName: string;
+  localTimeLabel: string;
+  createdAt: string;
+}
+
+export interface WorkspaceMemberRecord {
+  id: string;
+  teamId: string;
+  email: string;
+  role: 'owner' | 'editor' | 'viewer';
+  status: 'pending' | 'active' | 'revoked';
+  createdAt: string;
+}
+
 export interface TimePilotStorageAdapter {
   getPreferences(): UserPreferences;
   savePreferences(patch: Partial<UserPreferences>): UserPreferences;
@@ -119,4 +157,23 @@ export interface TimePilotStorageAdapter {
     vote: Omit<PollVoteRecord, 'id' | 'createdAt'>
   ): MeetingPollRecord | null;
   deletePoll(slug: string): void;
+
+  listTeamActivity(teamId?: string): TeamActivityRecord[];
+  addTeamActivity(
+    record: Omit<TeamActivityRecord, 'id' | 'createdAt'>
+  ): TeamActivityRecord;
+
+  listRotationHistory(teamId?: string): RotationEntryRecord[];
+  addRotationEntry(
+    record: Omit<RotationEntryRecord, 'id' | 'createdAt'>
+  ): RotationEntryRecord;
+  deleteRotationEntry(id: string): void;
+
+  listWorkspaceMembers(teamId?: string): WorkspaceMemberRecord[];
+  inviteWorkspaceMember(
+    record: Omit<WorkspaceMemberRecord, 'id' | 'createdAt' | 'status'> & {
+      status?: WorkspaceMemberRecord['status'];
+    }
+  ): WorkspaceMemberRecord;
+  removeWorkspaceMember(id: string): void;
 }

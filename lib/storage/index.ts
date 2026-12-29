@@ -11,10 +11,19 @@ export {
   getSupabaseBrowserClient,
 } from '@/lib/supabase/client';
 export {
+  isSupabaseAvailable,
   getActiveSupabaseUser,
+  subscribeToSupabaseAuth,
   sendMagicLinkSignIn,
+  signInWithPassword,
+  signUpWithPassword,
+  signInWithGoogleOAuth,
   signOutSupabase,
   syncLocalTeamsToSupabase,
   syncLocalWorkspaceToCloud,
+  postRemoteTeamActivity,
+  logRemoteRotationEntry,
+  inviteRemoteWorkspaceMember,
+  subscribeToTeamRealtime,
   fetchRemotePoll,
 } from './supabase-adapter';

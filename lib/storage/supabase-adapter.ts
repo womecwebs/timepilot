@@ -5,18 +5,27 @@ import type {
   CreatorDropRecord,
   MeetingPollRecord,
   PollChoice,
+  RotationEntryRecord,
   SavedScheduleRecord,
+  TeamActivityRecord,
+  TeamActivityType,
   TeamRecord,
+  WorkspaceMemberRecord,
 } from './types';
 
 /**
- * Opt-in Supabase cloud sync helper mapped directly to:
+ * Supabase Auth, Database & Realtime adapter mapped cleanly to:
  *   supabase/migrations/20261228000001_initial_schema.sql
  *   supabase/migrations/20261228000002_rls_policies.sql
+ *   supabase/migrations/20261229000003_dashboard_collaboration.sql
  *
- * UI components stay local-first (zero login wall) and call these helpers
- * only when the owner connects a Supabase project and a user signs in.
+ * Gracefully degrades to null/unavailable when NEXT_PUBLIC_SUPABASE_URL
+ * or NEXT_PUBLIC_SUPABASE_ANON_KEY are not yet configured.
  */
+
+export function isSupabaseAvailable(): boolean {
+  return Boolean(getSupabaseBrowserClient());
+}
 
 export async function getActiveSupabaseUser() {
   const supabase = getSupabaseBrowserClient();
@@ -25,22 +34,92 @@ export async function getActiveSupabaseUser() {
   return data.user ?? null;
 }
 
-export async function sendMagicLinkSignIn(email: string): Promise<{ ok: boolean; message: string }> {
+export function subscribeToSupabaseAuth(
+  callback: (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => void
+): () => void {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    callback(session?.user ?? null);
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export async function sendMagicLinkSignIn(
+  email: string,
+  redirectPath = '/dashboard'
+): Promise<{ ok: boolean; message: string }> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
     return {
       ok: false,
-      message: 'Cloud sync is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to activate.',
+      message: 'Supabase keys are not configured yet. Use Local Sandbox Preview or add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
     };
   }
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${redirectPath}`
+      : undefined;
   const { error } = await supabase.auth.signInWithOtp({
-    email,
+    email: email.trim(),
+    options: { emailRedirectTo: redirectTo },
+  });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: 'Check your inbox for your secure sign-in link.' };
+}
+
+export async function signInWithPassword(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; message: string }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return { ok: false, message: 'Supabase is not configured in this environment yet.' };
+  }
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: 'Signed in successfully.' };
+}
+
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+  fullName?: string
+): Promise<{ ok: boolean; message: string }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return { ok: false, message: 'Supabase is not configured in this environment yet.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+  const { error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
     options: {
-      emailRedirectTo: typeof window !== 'undefined' ? window.location.href : undefined,
+      emailRedirectTo: redirectTo,
+      data: fullName?.trim() ? { full_name: fullName.trim() } : undefined,
     },
   });
   if (error) return { ok: false, message: error.message };
-  return { ok: true, message: 'Check your email for the sign-in link.' };
+  return { ok: true, message: 'Account created. Check your email to verify if required.' };
+}
+
+export async function signInWithGoogleOAuth(): Promise<{ ok: boolean; message: string }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return { ok: false, message: 'Supabase is not configured in this environment yet.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: 'Redirecting to Google sign-in...' };
 }
 
 export async function signOutSupabase() {
@@ -158,6 +237,137 @@ export async function syncLocalWorkspaceToCloud(): Promise<{
   }
 
   return { ok: true, teams: teamResult.syncedCount, schedules, drops };
+}
+
+export async function postRemoteTeamActivity(payload: {
+  teamId: string;
+  actorName: string;
+  actionType: TeamActivityType;
+  message: string;
+}): Promise<TeamActivityRecord | null> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return null;
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return null;
+
+  const { data, error } = await supabase
+    .from('team_activity')
+    .insert({
+      team_id: payload.teamId,
+      actor_user_id: userData.user.id,
+      actor_name: payload.actorName.slice(0, 100),
+      action_type: payload.actionType,
+      message: payload.message.slice(0, 500),
+    })
+    .select('id, team_id, actor_name, action_type, message, created_at')
+    .single();
+
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    teamId: data.team_id,
+    actorName: data.actor_name,
+    actionType: data.action_type,
+    message: data.message,
+    createdAt: data.created_at,
+  };
+}
+
+export async function logRemoteRotationEntry(
+  entry: Omit<RotationEntryRecord, 'id' | 'createdAt'>
+): Promise<RotationEntryRecord | null> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return null;
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return null;
+
+  const { data, error } = await supabase
+    .from('rotation_history')
+    .insert({
+      team_id: entry.teamId,
+      meeting_title: entry.meetingTitle.slice(0, 140),
+      meeting_date: entry.meetingDate,
+      burdensome_city_slug: entry.burdensomeCitySlug,
+      burdensome_member_name: entry.burdensomeMemberName.slice(0, 100),
+      local_time_label: entry.localTimeLabel.slice(0, 40),
+      logged_by: userData.user.id,
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    teamId: data.team_id,
+    meetingTitle: data.meeting_title,
+    meetingDate: data.meeting_date,
+    burdensomeCitySlug: data.burdensome_city_slug,
+    burdensomeMemberName: data.burdensome_member_name,
+    localTimeLabel: data.local_time_label,
+    createdAt: data.created_at,
+  };
+}
+
+export async function inviteRemoteWorkspaceMember(payload: {
+  teamId: string;
+  email: string;
+  role: WorkspaceMemberRecord['role'];
+}): Promise<WorkspaceMemberRecord | null> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return null;
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return null;
+
+  const { data, error } = await supabase
+    .from('workspace_members')
+    .upsert(
+      {
+        team_id: payload.teamId,
+        invited_email: payload.email.trim().toLowerCase(),
+        role: payload.role,
+        status: 'pending',
+        invited_by: userData.user.id,
+      },
+      { onConflict: 'team_id,invited_email' }
+    )
+    .select('*')
+    .single();
+
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    teamId: data.team_id,
+    email: data.invited_email,
+    role: data.role,
+    status: data.status,
+    createdAt: data.created_at,
+  };
+}
+
+export function subscribeToTeamRealtime(
+  teamId: string,
+  onChange: (table: 'team_activity' | 'team_members' | 'poll_votes') => void
+): () => void {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase || !teamId) return () => {};
+
+  const channel = supabase
+    .channel(`timepilot-team-${teamId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'team_activity', filter: `team_id=eq.${teamId}` },
+      () => onChange('team_activity')
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'team_members', filter: `team_id=eq.${teamId}` },
+      () => onChange('team_members')
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }
 
 export async function fetchRemotePoll(slug: string): Promise<MeetingPollRecord | null> {

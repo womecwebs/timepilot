@@ -193,3 +193,27 @@ export function formatOfferForCity(offer: AffiliateOffer, cityName?: string): {
       : offer.description,
   };
 }
+
+export type AffiliateIntent = 'travel' | 'team' | 'creator' | 'general';
+
+/**
+ * Orders offers by page intent so travel pages surface flights/hotels/sleep gear,
+ * while team/creator pages surface gear/transfers/flexible work stays first.
+ */
+export function getContextualOffers(intent: AffiliateIntent = 'general'): AffiliateOffer[] {
+  const byId = (ids: AffiliateOffer['id'][]) =>
+    ids
+      .map((id) => defaultTravelAffiliates.find((o) => o.id === id))
+      .filter((o): o is AffiliateOffer => Boolean(o));
+
+  switch (intent) {
+    case 'travel':
+      return byId(['flights', 'hotels', 'transfers', 'gear', 'tours', 'jets']);
+    case 'team':
+      return byId(['gear', 'hotels', 'flights', 'transfers', 'tours', 'jets']);
+    case 'creator':
+      return byId(['gear', 'tours', 'hotels', 'flights', 'transfers', 'jets']);
+    default:
+      return defaultTravelAffiliates;
+  }
+}

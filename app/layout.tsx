@@ -7,6 +7,8 @@ import { Footer } from '@/components/footer';
 import { AffiliateDisclaimerBar } from '@/components/affiliate-rotating-banner';
 import { TravelPopup } from '@/components/travel-popup';
 import { PwaRegister } from '@/components/pwa-register';
+import { CommandPalette } from '@/components/command-palette';
+import { PublicOnly } from '@/components/public-only';
 import { Toaster } from '@/components/ui/sonner';
 import {
   generateOrganizationSchema,
@@ -131,10 +133,13 @@ export default function RootLayout({
           <div className="relative min-h-screen flex flex-col">
             <Header />
             <main className="flex-1">{children}</main>
-            <AffiliateDisclaimerBar />
-            <Footer />
+            <PublicOnly>
+              <AffiliateDisclaimerBar />
+              <Footer />
+            </PublicOnly>
           </div>
           <TravelPopup />
+          <CommandPalette />
           <PwaRegister />
           <Toaster position="top-right" />
         </ThemeProvider>

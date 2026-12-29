@@ -14,7 +14,9 @@ import {
   XCircle,
   Globe,
 } from 'lucide-react';
-import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
+import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
 
 export default function BusinessHoursPage() {
   const [selectedCities, setSelectedCities] = useState<City[]>([]);
@@ -30,22 +32,55 @@ export default function BusinessHoursPage() {
   };
 
   return (
-    <ToolWithSkyscraperLayout startIndex={3}>
-      {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
-          <Briefcase className="h-8 w-8 text-primary" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+    <main className="w-full">
+      <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
+        <Briefcase className="h-10 w-10 text-foreground mx-auto mb-3" />
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
           Business Hours Checker
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto">
           Check if businesses are open in any city around the world. Perfect for
           calling international offices, clients, or partners.
         </p>
-      </div>
+      </section>
 
-      <AdLeaderboard728x90 startIndex={3} className="mb-10" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={3} />}
+        sidebar={<AdSkyscraper300x600 startIndex={3} />}
+        belowFold={
+          <div className="max-w-3xl space-y-8 pt-6">
+            <AdBanner320x100 startIndex={0} />
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe className="h-5 w-5" />
+                  Understanding Business Hours Worldwide
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm text-muted-foreground">
+                <p>
+                  <strong>Standard Hours:</strong> Most businesses operate from 9 AM to 5 PM
+                  local time, Monday through Friday. However, this varies significantly by region.
+                </p>
+                <p>
+                  <strong>Middle East:</strong> In many Middle Eastern countries like Dubai and
+                  Doha, business hours often start earlier (8 AM) and may include Sunday-Thursday
+                  work weeks.
+                </p>
+                <p>
+                  <strong>Asia:</strong> In cities like Tokyo and Seoul, business hours often
+                  extend to 6 PM or later. Some countries have lunch breaks from 12-1 PM.
+                </p>
+                <p>
+                  <strong>Europe:</strong> Many European countries observe longer lunch breaks,
+                  with some businesses closing from 1-3 PM in countries like Italy and Spain.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="business-hours" />}
+      >
 
       {/* Search */}
       <div className="max-w-xl mx-auto mb-8">
@@ -144,38 +179,7 @@ export default function BusinessHoursPage() {
         </div>
       )}
 
-      <AdBanner320x100 startIndex={0} className="my-10" />
-
-      {/* Info Section */}
-      <div className="max-w-3xl mx-auto mt-12">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Globe className="h-5 w-5" />
-              Understanding Business Hours Worldwide
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm text-muted-foreground">
-            <p>
-              <strong>Standard Hours:</strong> Most businesses operate from 9 AM to 5 PM
-              local time, Monday through Friday. However, this varies significantly by region.
-            </p>
-            <p>
-              <strong>Middle East:</strong> In many Middle Eastern countries like Dubai and
-              Doha, business hours often start earlier (8 AM) and may include Sunday-Thursday
-              work weeks.
-            </p>
-            <p>
-              <strong>Asia:</strong> In cities like Tokyo and Seoul, business hours often
-              extend to 6 PM or later. Some countries have lunch breaks from 12-1 PM.
-            </p>
-            <p>
-              <strong>Europe:</strong> Many European countries observe longer lunch breaks,
-              with some businesses closing from 1-3 PM in countries like Italy and Spain.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

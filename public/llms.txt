@@ -58,6 +58,7 @@ TimePilot provides accurate global time zone information, live world clocks, dat
 ## Guides, Remote Work & Blog
 
 - Guides Hub: https://timepilots.netlify.app/guides
+- US vs Europe Clock Change 2027: https://timepilots.netlify.app/guides/us-vs-europe-dst-mismatch-2027
 - Remote Work Playbooks: https://timepilots.netlify.app/remote-work/meeting-rotation-planner
 - Blog: https://timepilots.netlify.app/blog
 

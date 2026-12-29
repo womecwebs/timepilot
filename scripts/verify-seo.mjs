@@ -67,9 +67,14 @@ assert(
 
 const pollPage = await read('app/poll/page.tsx');
 const pollSlugPage = await read('app/poll/[slug]/page.tsx');
+const dashboardLayout = await read('app/dashboard/layout.tsx');
 assert(
   pollPage.includes('index: false') && pollSlugPage.includes('index: false'),
   'Private /poll routes must keep robots noindex, nofollow.'
+);
+assert(
+  dashboardLayout.includes('index: false') && !sitemap.includes('/dashboard'),
+  'Private /dashboard workspace must keep robots noindex and stay excluded from sitemap.ts.'
 );
 try {
   await access(join(root, 'public/sw.js'));
@@ -82,4 +87,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected Phase 5 sitemap total: 286 canonical URLs.');
+console.log('SEO source verification passed. Expected Phase 6 sitemap total: 287 canonical URLs.');
