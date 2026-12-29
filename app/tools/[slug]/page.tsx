@@ -111,8 +111,6 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           sidebar={<SchedulingSidebar current={slug} startIndex={1} />}
           belowFold={
             <div className="max-w-4xl space-y-12 pt-8">
-              <ToolSpecialistPanel purpose={tool.purpose} />
-
               <section className="space-y-8 border-t border-border pt-8">
                 <div className="space-y-3">
                   <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
@@ -169,7 +167,10 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           }
           relatedTools={<DarkRelatedToolsGrid currentSlug={slug} />}
         >
-          <SchedulingWorkbench purpose={tool.purpose} />
+          <div className="space-y-6">
+            <ToolSpecialistPanel purpose={tool.purpose} />
+            <SchedulingWorkbench purpose={tool.purpose} />
+          </div>
         </FocusToolShell>
       </main>
     </>

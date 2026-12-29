@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Clock, LayoutDashboard, Search, Users, X } from 'lucide-react';
+import { ArrowRight, Check, Clock, Copy, LayoutDashboard, Search, Users, X } from 'lucide-react';
 import { cities } from '@/lib/timezone-data';
 import { schedulingTools } from '@/lib/tool-content';
 import { guides } from '@/lib/guide-content';
 import { CORE_DASHBOARD_TOOLS } from '@/lib/dashboard-tools';
 import { parseOmniboxQuery } from '@/lib/query-parser';
 import { localStorageAdapter } from '@/lib/storage';
+import { toast } from 'sonner';
 
 interface PaletteItem {
   label: string;
@@ -28,6 +29,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [savedTeamNames, setSavedTeamNames] = useState<Array<{ id: string; name: string }>>([]);
+  const [copiedMode, setCopiedMode] = useState<'sentence' | 'discord' | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export function CommandPalette() {
       setTimeout(() => inputRef.current?.focus(), 20);
     } else {
       setQuery('');
+      setCopiedMode(null);
     }
   }, [open]);
 
@@ -68,7 +71,7 @@ export function CommandPalette() {
     const base: PaletteItem[] = [
       {
         label: 'Open Team Dashboard',
-        subtitle: 'Signed-in workspace & sandbox preview',
+        subtitle: 'Signed-in team workspace & scheduling cockpit',
         href: '/dashboard',
         group: 'Workspace',
       },
@@ -124,6 +127,23 @@ export function CommandPalette() {
     router.push(href);
   };
 
+  const copyInline = async (mode: 'sentence' | 'discord') => {
+    if (!parsedAnswer) return;
+    const nowUnix = Math.floor(Date.now() / 1000);
+    const text =
+      mode === 'sentence'
+        ? `${parsedAnswer.headline} (${parsedAnswer.subtext})`
+        : `<t:${nowUnix}:F>`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMode(mode);
+      toast.success(mode === 'sentence' ? 'Copied time sentence' : 'Copied Discord timestamp');
+      setTimeout(() => setCopiedMode(null), 1500);
+    } catch {
+      toast.error('Clipboard access was blocked.');
+    }
+  };
+
   if (!open) return null;
 
   return (
@@ -164,24 +184,44 @@ export function CommandPalette() {
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <div className="max-h-[60vh] overflow-y-auto p-2 tp-scrollbar">
           {parsedAnswer && (
-            <button
-              type="button"
-              onClick={() => navigate(parsedAnswer.href)}
-              className="mb-2 flex w-full items-center justify-between gap-4 border border-white/20 bg-white/10 px-3.5 py-3 text-left transition-colors hover:bg-white/20"
-            >
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-neutral-300">
-                  {parsedAnswer.kind === 'flight' ? 'Instant flight match' : 'Instant conversion'}
-                </p>
-                <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
-                  {parsedAnswer.headline}
-                </p>
-                <p className="mt-0.5 text-xs text-neutral-300">{parsedAnswer.subtext}</p>
+            <div className="mb-2 border border-white/20 bg-white/10 px-3.5 py-3 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => navigate(parsedAnswer.href)}
+                className="flex w-full items-center justify-between gap-4 text-left"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-neutral-300">
+                    {parsedAnswer.kind === 'flight' ? 'Instant flight match' : 'Instant conversion'}
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
+                    {parsedAnswer.headline}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-300">{parsedAnswer.subtext}</p>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-white" />
+              </button>
+              <div className="flex flex-wrap gap-2 border-t border-white/10 pt-2">
+                <button
+                  type="button"
+                  onClick={() => copyInline('sentence')}
+                  className="inline-flex items-center gap-1 border border-white/20 bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                >
+                  {copiedMode === 'sentence' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  Copy sentence
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyInline('discord')}
+                  className="inline-flex items-center gap-1 border border-white/20 bg-neutral-900 px-2.5 py-1 font-mono text-[11px] text-white hover:bg-white/20"
+                >
+                  {copiedMode === 'discord' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  Copy &lt;t:UNIX:F&gt;
+                </button>
               </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-white" />
-            </button>
+            </div>
           )}
 
           {items.length === 0 ? (

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { WidgetCustomizerClient } from '@/components/widget-customizer-client';
 import { SITE_URL, generateBreadcrumbSchema } from '@/lib/seo-config';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 
 export const metadata: Metadata = {
   title: 'Free Embeddable Time Zone & Countdown Widgets',
@@ -21,6 +22,16 @@ export default function WidgetsPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
+      <SoftwareAppJsonLd
+        name="TimePilot Embeddable Widgets"
+        description="Customizable timezone overlap, live countdown, and 24-hour scheduler embeds for HTML, Notion, WordPress, and Webflow."
+        url={`${SITE_URL}/widgets`}
+        featureList={[
+          'Compact, Wide, and Sidebar size presets',
+          'HTML, Notion, WordPress, and Webflow copy tabs',
+          'Optional monochrome TimePilot attribution',
+        ]}
       />
       <header className="w-full border-b border-neutral-800 bg-neutral-950 text-white">
         <div className="container mx-auto max-w-5xl px-4 pt-20 pb-10">

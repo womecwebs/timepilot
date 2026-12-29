@@ -2,19 +2,20 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Globe, Lock, Mail } from 'lucide-react';
+import { Globe, KeyRound, Lock, Mail } from 'lucide-react';
 import {
   sendMagicLinkSignIn,
+  sendPasswordResetEmail,
   signInWithGoogleOAuth,
   signInWithPassword,
   signUpWithPassword,
 } from '@/lib/storage';
 import { useDashboard } from './dashboard-provider';
 
-type AuthMode = 'magic' | 'signin' | 'signup';
+type AuthMode = 'magic' | 'signin' | 'signup' | 'reset';
 
 export function DashboardAuthGate() {
-  const { supabaseReady, enterSandbox } = useDashboard();
+  const { supabaseReady } = useDashboard();
   const [mode, setMode] = useState<AuthMode>('magic');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -37,7 +38,9 @@ export function DashboardAuthGate() {
           ? await sendMagicLinkSignIn(email, '/dashboard')
           : mode === 'signin'
             ? await signInWithPassword(email, password)
-            : await signUpWithPassword(email, password, fullName);
+            : mode === 'reset'
+              ? await sendPasswordResetEmail(email)
+              : await signUpWithPassword(email, password, fullName);
       setFeedback({ ok: result.ok, text: result.message });
     } finally {
       setSubmitting(false);
@@ -121,8 +124,8 @@ export function DashboardAuthGate() {
             </h2>
             <p className="text-sm text-neutral-400">
               {supabaseReady
-                ? 'Supabase Authentication is live. Sign in to sync teams, polls, and handoff notes across devices.'
-                : 'Live Supabase keys are not connected in this environment yet. You can preview the complete dashboard in Local Sandbox mode right now.'}
+                ? 'Sign in with your account to access shared teams, polls, handoff notes, and synced schedules.'
+                : 'Cloud sign-in is currently unavailable. Please try again in a moment.'}
             </p>
           </div>
 
@@ -143,7 +146,7 @@ export function DashboardAuthGate() {
                   setFeedback(null);
                 }}
                 className={`py-2 font-medium transition-colors whitespace-nowrap ${
-                  mode === key
+                  mode === key || (mode === 'reset' && key === 'signin')
                     ? 'bg-white text-neutral-950'
                     : 'text-neutral-300 hover:text-white'
                 }`}
@@ -162,6 +165,7 @@ export function DashboardAuthGate() {
                 <input
                   id="tp-name"
                   type="text"
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Maya Chen"
@@ -178,6 +182,7 @@ export function DashboardAuthGate() {
                 id="tp-email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
@@ -185,19 +190,34 @@ export function DashboardAuthGate() {
               />
             </div>
 
-            {mode !== 'magic' && (
+            {(mode === 'signin' || mode === 'signup') && (
               <div className="space-y-1.5">
-                <label htmlFor="tp-password" className="text-xs text-neutral-300">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="tp-password" className="text-xs text-neutral-300">
+                    Password
+                  </label>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('reset');
+                        setFeedback(null);
+                      }}
+                      className="text-[11px] text-neutral-400 hover:text-white transition-colors"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <input
                   id="tp-password"
                   type="password"
                   required
-                  minLength={6}
+                  minLength={mode === 'signup' ? 8 : 6}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
                   className="h-10 w-full border border-white/20 bg-neutral-900 px-3 text-sm text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
                 />
               </div>
@@ -208,18 +228,39 @@ export function DashboardAuthGate() {
               disabled={submitting || !supabaseReady}
               className="flex h-10 w-full items-center justify-center gap-2 bg-white text-sm font-semibold text-neutral-950 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {mode === 'magic' ? <Mail className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              {mode === 'magic' ? (
+                <Mail className="h-4 w-4" />
+              ) : mode === 'reset' ? (
+                <KeyRound className="h-4 w-4" />
+              ) : (
+                <Lock className="h-4 w-4" />
+              )}
               <span>
                 {submitting
                   ? 'Working...'
                   : mode === 'magic'
                     ? 'Send Magic Link'
-                    : mode === 'signin'
-                      ? 'Sign In'
-                      : 'Create Account'}
+                    : mode === 'reset'
+                      ? 'Send Reset Link'
+                      : mode === 'signin'
+                        ? 'Sign In'
+                        : 'Create Account'}
               </span>
             </button>
           </form>
+
+          {mode === 'reset' && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signin');
+                setFeedback(null);
+              }}
+              className="block w-full text-center text-xs text-neutral-400 hover:text-white"
+            >
+              Return to password sign-in
+            </button>
+          )}
 
           {supabaseReady && (
             <button
@@ -243,24 +284,10 @@ export function DashboardAuthGate() {
               {feedback.text}
             </p>
           )}
-
-          <div className="border-t border-white/10 pt-5 space-y-3">
-            <button
-              type="button"
-              onClick={enterSandbox}
-              className="flex h-11 w-full items-center justify-between border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20"
-            >
-              <span>Explore Local Sandbox Preview</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            <p className="text-[11px] leading-relaxed text-neutral-500">
-              Sandbox mode stores teams, polls, handoff notes, and rotation logs strictly inside your browser so you can test the full cockpit before adding live Supabase credentials.
-            </p>
-          </div>
         </div>
 
         <p className="text-center text-[11px] text-neutral-500 lg:text-right">
-          Supabase Auth &amp; Row Level Security ready · Zero third-party trackers
+          Protected by session authentication &amp; row-level access controls · Zero third-party trackers
         </p>
       </div>
     </div>

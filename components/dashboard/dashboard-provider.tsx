@@ -9,12 +9,22 @@ import {
   useState,
 } from 'react';
 import {
+  deleteRemoteRotationEntry,
+  fetchRemotePreferences,
+  fetchRemoteRotationHistory,
+  fetchRemoteSavedSchedules,
+  fetchRemoteTeamActivity,
+  fetchRemoteTeams,
+  fetchRemoteUserPolls,
+  fetchRemoteWorkspaceMembers,
   getActiveSupabaseUser,
+  inviteRemoteWorkspaceMember,
   isSupabaseAvailable,
   localStorageAdapter,
   logRemoteRotationEntry,
-  inviteRemoteWorkspaceMember,
   postRemoteTeamActivity,
+  removeRemoteWorkspaceMember,
+  saveRemotePreferences,
   signOutSupabase,
   subscribeToSupabaseAuth,
   subscribeToTeamRealtime,
@@ -32,65 +42,11 @@ import {
 } from '@/lib/storage';
 import { trackDashboardEvent } from '@/lib/analytics';
 
-const SANDBOX_KEY = 'timepilot-dashboard-sandbox';
-
 export interface DashboardUser {
   id: string;
   email: string;
   name: string;
-  mode: 'supabase' | 'sandbox';
 }
-
-const STARTER_TEAM_SEED: Omit<TeamRecord, 'id' | 'shareSlug' | 'updatedAt'> = {
-  name: 'Global Product Team',
-  notes: 'Core overlap 13:00–15:00 UTC. Keep Tuesdays async where possible.',
-  members: [
-    {
-      id: 'seed-nyc',
-      name: 'Maya Chen',
-      role: 'Product Lead',
-      citySlug: 'new-york',
-      ianaTimezone: 'America/New_York',
-      workStart: '09:00',
-      workEnd: '17:00',
-      workdays: [1, 2, 3, 4, 5],
-      handoffNote: 'Reviews specs before 11:00 EST.',
-    },
-    {
-      id: 'seed-lon',
-      name: 'Oliver Grant',
-      role: 'Engineering',
-      citySlug: 'london',
-      ianaTimezone: 'Europe/London',
-      workStart: '09:00',
-      workEnd: '17:30',
-      workdays: [1, 2, 3, 4, 5],
-      handoffNote: 'Main sync host window 13:00–15:00 GMT.',
-    },
-    {
-      id: 'seed-dxb',
-      name: 'Nadia Al-Mansoor',
-      role: 'Operations',
-      citySlug: 'dubai',
-      ianaTimezone: 'Asia/Dubai',
-      workStart: '09:00',
-      workEnd: '17:00',
-      workdays: [0, 1, 2, 3, 4],
-      handoffNote: 'Sunday–Thursday schedule.',
-    },
-    {
-      id: 'seed-tyo',
-      name: 'Kenji Sato',
-      role: 'Design Systems',
-      citySlug: 'tokyo',
-      ianaTimezone: 'Asia/Tokyo',
-      workStart: '09:30',
-      workEnd: '18:00',
-      workdays: [1, 2, 3, 4, 5],
-      handoffNote: 'Async video updates preferred after 18:00 JST.',
-    },
-  ],
-};
 
 interface DashboardContextValue {
   loading: boolean;
@@ -105,13 +61,13 @@ interface DashboardContextValue {
   activity: TeamActivityRecord[];
   rotations: RotationEntryRecord[];
   invites: WorkspaceMemberRecord[];
-  enterSandbox: () => void;
+  hasLocalImportData: boolean;
   exitSession: () => Promise<void>;
   setActiveTeamId: (id: string) => void;
   updateClockFormat: (fmt: ClockFormat) => void;
   updateSnippetFormat: (fmt: SnippetFormat) => void;
   togglePinnedCity: (citySlug: string) => void;
-  refreshWorkspace: () => void;
+  refreshWorkspace: () => Promise<void>;
   postActivity: (actionType: TeamActivityType, message: string) => Promise<void>;
   logRotation: (entry: {
     meetingTitle: string;
@@ -120,9 +76,9 @@ interface DashboardContextValue {
     burdensomeMemberName: string;
     localTimeLabel: string;
   }) => Promise<void>;
-  deleteRotation: (id: string) => void;
+  deleteRotation: (id: string) => Promise<void>;
   inviteMember: (email: string, role: WorkspaceMemberRecord['role']) => Promise<void>;
-  removeInvite: (id: string) => void;
+  removeInvite: (id: string) => Promise<void>;
   syncToCloud: () => Promise<{ ok: boolean; message: string }>;
 }
 
@@ -144,47 +100,68 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const [activity, setActivity] = useState<TeamActivityRecord[]>([]);
   const [rotations, setRotations] = useState<RotationEntryRecord[]>([]);
   const [invites, setInvites] = useState<WorkspaceMemberRecord[]>([]);
+  const [hasLocalImportData, setHasLocalImportData] = useState(false);
 
-  const hydrateFromLocal = useCallback(() => {
-    const prefs = localStorageAdapter.getPreferences();
-    setPreferences(prefs);
+  const hydrateWorkspace = useCallback(async () => {
+    const localPrefs = localStorageAdapter.getPreferences();
+    setPreferences(localPrefs);
 
-    let localTeams = localStorageAdapter.listTeams();
-    if (localTeams.length === 0) {
-      const seeded = localStorageAdapter.saveTeam(STARTER_TEAM_SEED);
-      localTeams = [seeded];
-      localStorageAdapter.addTeamActivity({
-        teamId: seeded.id,
-        actorName: 'TimePilot Workspace',
-        actionType: 'team_saved',
-        message: 'Created starter Global Product Team across New York, London, Dubai, and Tokyo.',
-      });
-      localStorageAdapter.addRotationEntry({
-        teamId: seeded.id,
-        meetingTitle: 'Weekly Architecture Sync',
-        meetingDate: new Date().toISOString().slice(0, 10),
-        burdensomeCitySlug: 'tokyo',
-        burdensomeMemberName: 'Kenji Sato',
-        localTimeLabel: '22:00 JST',
-      });
+    const localTeamsCount = localStorageAdapter.listTeams().length;
+    const localSchedulesCount = localStorageAdapter.listSavedSchedules().length;
+    const localDropsCount = localStorageAdapter.listCreatorDrops().length;
+    setHasLocalImportData(localTeamsCount + localSchedulesCount + localDropsCount > 0);
+
+    const [remotePrefs, remoteTeams, remoteSchedules, remotePolls] = await Promise.all([
+      fetchRemotePreferences(),
+      fetchRemoteTeams(),
+      fetchRemoteSavedSchedules(),
+      fetchRemoteUserPolls(),
+    ]);
+
+    if (remotePrefs?.clockFormat) {
+      const merged = localStorageAdapter.savePreferences({ clockFormat: remotePrefs.clockFormat });
+      setPreferences(merged);
     }
 
-    setTeams(localTeams);
+    setTeams(remoteTeams);
     setActiveTeamId((prev) =>
-      prev && localTeams.some((t) => t.id === prev) ? prev : localTeams[0]?.id ?? null
+      prev && remoteTeams.some((t) => t.id === prev) ? prev : remoteTeams[0]?.id ?? null
     );
-    setPolls(localStorageAdapter.listPolls());
-    setSchedules(localStorageAdapter.listSavedSchedules());
-    setActivity(localStorageAdapter.listTeamActivity());
-    setRotations(localStorageAdapter.listRotationHistory());
-    setInvites(localStorageAdapter.listWorkspaceMembers());
+    setSchedules(remoteSchedules);
+    setPolls(remotePolls);
+
+    const teamIds = remoteTeams.map((t) => t.id);
+    if (teamIds.length > 0) {
+      const [remoteActivity, remoteRotations, remoteInvites] = await Promise.all([
+        fetchRemoteTeamActivity(teamIds),
+        fetchRemoteRotationHistory(teamIds),
+        fetchRemoteWorkspaceMembers(teamIds),
+      ]);
+      setActivity(remoteActivity);
+      setRotations(remoteRotations);
+      setInvites(remoteInvites);
+    } else {
+      setActivity([]);
+      setRotations([]);
+      setInvites([]);
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
     const ready = isSupabaseAvailable();
     setSupabaseReady(ready);
-    hydrateFromLocal();
+
+    const clearState = () => {
+      setUser(null);
+      setTeams([]);
+      setActiveTeamId(null);
+      setPolls([]);
+      setSchedules([]);
+      setActivity([]);
+      setRotations([]);
+      setInvites([]);
+    };
 
     const init = async () => {
       if (ready) {
@@ -196,22 +173,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
             name:
               (sbUser.user_metadata?.full_name as string | undefined) ||
               (sbUser.email ? sbUser.email.split('@')[0] : 'Workspace Member'),
-            mode: 'supabase',
           });
-          setLoading(false);
-          return;
-        }
-      }
-
-      if (active && typeof window !== 'undefined') {
-        const sandboxOn = window.localStorage.getItem(SANDBOX_KEY) === '1';
-        if (sandboxOn) {
-          setUser({
-            id: 'local-sandbox-user',
-            email: 'sandbox@local.timepilot',
-            name: 'Local Sandbox',
-            mode: 'sandbox',
-          });
+          await hydrateWorkspace();
         }
       }
       if (active) setLoading(false);
@@ -228,10 +191,10 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           name:
             (sbUser.user_metadata?.full_name as string | undefined) ||
             (sbUser.email ? sbUser.email.split('@')[0] : 'Workspace Member'),
-          mode: 'supabase',
         });
+        hydrateWorkspace();
       } else {
-        setUser((prev) => (prev?.mode === 'supabase' ? null : prev));
+        clearState();
       }
     });
 
@@ -239,44 +202,38 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsub();
     };
-  }, [hydrateFromLocal]);
+  }, [hydrateWorkspace]);
 
-  // Activate live Supabase Realtime updates when connected and signed in
+  // Activate live realtime updates when signed in
   useEffect(() => {
-    if (!supabaseReady || user?.mode !== 'supabase' || !activeTeamId) return;
+    if (!supabaseReady || !user || !activeTeamId) return;
     return subscribeToTeamRealtime(activeTeamId, () => {
-      hydrateFromLocal();
+      hydrateWorkspace();
     });
-  }, [supabaseReady, user?.mode, activeTeamId, hydrateFromLocal]);
-
-  const enterSandbox = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(SANDBOX_KEY, '1');
-    }
-    hydrateFromLocal();
-    setUser({
-      id: 'local-sandbox-user',
-      email: 'sandbox@local.timepilot',
-      name: 'Local Sandbox',
-      mode: 'sandbox',
-    });
-    trackDashboardEvent('enter_sandbox', 'sandbox');
-  }, [hydrateFromLocal]);
+  }, [supabaseReady, user, activeTeamId, hydrateWorkspace]);
 
   const exitSession = useCallback(async () => {
-    if (user?.mode === 'supabase') {
-      await signOutSupabase();
-    }
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(SANDBOX_KEY);
-    }
+    await signOutSupabase();
     setUser(null);
-  }, [user?.mode]);
-
-  const updateClockFormat = useCallback((fmt: ClockFormat) => {
-    const next = localStorageAdapter.savePreferences({ clockFormat: fmt });
-    setPreferences(next);
+    setTeams([]);
+    setActiveTeamId(null);
+    setPolls([]);
+    setSchedules([]);
+    setActivity([]);
+    setRotations([]);
+    setInvites([]);
   }, []);
+
+  const updateClockFormat = useCallback(
+    (fmt: ClockFormat) => {
+      const next = localStorageAdapter.savePreferences({ clockFormat: fmt });
+      setPreferences(next);
+      if (user) {
+        saveRemotePreferences({ clockFormat: fmt });
+      }
+    },
+    [user]
+  );
 
   const updateSnippetFormat = useCallback((fmt: SnippetFormat) => {
     const next = localStorageAdapter.savePreferences({ preferredSnippetFormat: fmt });
@@ -296,23 +253,16 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const postActivity = useCallback(
     async (actionType: TeamActivityType, message: string) => {
       const teamId = activeTeamId || teams[0]?.id;
-      if (!teamId || !message.trim()) return;
-      const actorName = user?.name || 'You';
-      localStorageAdapter.addTeamActivity({
+      if (!teamId || !message.trim() || !user) return;
+      const created = await postRemoteTeamActivity({
         teamId,
-        actorName,
+        actorName: user.name || user.email || 'Member',
         actionType,
         message: message.trim(),
       });
-      if (user?.mode === 'supabase') {
-        await postRemoteTeamActivity({
-          teamId,
-          actorName,
-          actionType,
-          message: message.trim(),
-        });
+      if (created) {
+        setActivity((prev) => [created, ...prev]);
       }
-      setActivity(localStorageAdapter.listTeamActivity());
     },
     [activeTeamId, teams, user]
   );
@@ -326,75 +276,68 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       localTimeLabel: string;
     }) => {
       const teamId = activeTeamId || teams[0]?.id;
-      if (!teamId) return;
-      localStorageAdapter.addRotationEntry({
-        teamId,
-        ...entry,
-      });
-      localStorageAdapter.addTeamActivity({
-        teamId,
-        actorName: user?.name || 'You',
-        actionType: 'rotation_logged',
-        message: `Logged "${entry.meetingTitle}" (${entry.burdensomeMemberName} took ${entry.localTimeLabel}).`,
-      });
-      if (user?.mode === 'supabase') {
-        await logRemoteRotationEntry({ teamId, ...entry });
+      if (!teamId || !user) return;
+      const created = await logRemoteRotationEntry({ teamId, ...entry });
+      if (created) {
+        setRotations((prev) => [created, ...prev]);
+        const note = await postRemoteTeamActivity({
+          teamId,
+          actorName: user.name || user.email || 'Member',
+          actionType: 'rotation_logged',
+          message: `Logged "${entry.meetingTitle}" (${entry.burdensomeMemberName} took ${entry.localTimeLabel}).`,
+        });
+        if (note) setActivity((prev) => [note, ...prev]);
       }
-      setRotations(localStorageAdapter.listRotationHistory());
-      setActivity(localStorageAdapter.listTeamActivity());
     },
     [activeTeamId, teams, user]
   );
 
-  const deleteRotation = useCallback((id: string) => {
-    localStorageAdapter.deleteRotationEntry(id);
-    setRotations(localStorageAdapter.listRotationHistory());
+  const deleteRotation = useCallback(async (id: string) => {
+    const ok = await deleteRemoteRotationEntry(id);
+    if (ok) {
+      setRotations((prev) => prev.filter((r) => r.id !== id));
+    }
   }, []);
 
   const inviteMember = useCallback(
     async (email: string, role: WorkspaceMemberRecord['role']) => {
       const teamId = activeTeamId || teams[0]?.id;
-      if (!teamId || !email.includes('@')) return;
-      localStorageAdapter.inviteWorkspaceMember({ teamId, email, role });
-      localStorageAdapter.addTeamActivity({
-        teamId,
-        actorName: user?.name || 'You',
-        actionType: 'invite_sent',
-        message: `Invited ${email.trim().toLowerCase()} as ${role}.`,
-      });
-      if (user?.mode === 'supabase') {
-        await inviteRemoteWorkspaceMember({ teamId, email, role });
+      if (!teamId || !email.includes('@') || !user) return;
+      const created = await inviteRemoteWorkspaceMember({ teamId, email, role });
+      if (created) {
+        setInvites((prev) => [created, ...prev.filter((i) => i.email !== created.email)]);
+        const note = await postRemoteTeamActivity({
+          teamId,
+          actorName: user.name || user.email || 'Member',
+          actionType: 'invite_sent',
+          message: `Invited ${email.trim().toLowerCase()} as ${role}.`,
+        });
+        if (note) setActivity((prev) => [note, ...prev]);
       }
-      setInvites(localStorageAdapter.listWorkspaceMembers());
-      setActivity(localStorageAdapter.listTeamActivity());
     },
     [activeTeamId, teams, user]
   );
 
-  const removeInvite = useCallback((id: string) => {
-    localStorageAdapter.removeWorkspaceMember(id);
-    setInvites(localStorageAdapter.listWorkspaceMembers());
+  const removeInvite = useCallback(async (id: string) => {
+    const ok = await removeRemoteWorkspaceMember(id);
+    if (ok) {
+      setInvites((prev) => prev.filter((i) => i.id !== id));
+    }
   }, []);
 
   const syncToCloud = useCallback(async () => {
-    if (!supabaseReady) {
-      return {
-        ok: false,
-        message:
-          'Connect NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) to activate cloud sync.',
-      };
-    }
-    if (user?.mode !== 'supabase') {
-      return { ok: false, message: 'Sign in with Supabase before syncing local data to the cloud.' };
+    if (!supabaseReady || !user) {
+      return { ok: false, message: 'Sign in is required to sync workspace data.' };
     }
     const res = await syncLocalWorkspaceToCloud();
     if (!res.ok) return { ok: false, message: res.error || 'Sync failed.' };
-    trackDashboardEvent('cloud_sync', 'supabase');
+    await hydrateWorkspace();
+    trackDashboardEvent('cloud_sync', 'account');
     return {
       ok: true,
-      message: `Synced ${res.teams} team(s), ${res.schedules} schedule(s), and ${res.drops} drop(s).`,
+      message: `Imported ${res.teams} team(s), ${res.schedules} schedule(s), and ${res.drops} drop(s) to your account.`,
     };
-  }, [supabaseReady, user?.mode]);
+  }, [supabaseReady, user, hydrateWorkspace]);
 
   const activeTeam = useMemo(
     () => teams.find((t) => t.id === activeTeamId) ?? teams[0] ?? null,
@@ -415,13 +358,13 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       activity,
       rotations,
       invites,
-      enterSandbox,
+      hasLocalImportData,
       exitSession,
       setActiveTeamId,
       updateClockFormat,
       updateSnippetFormat,
       togglePinnedCity,
-      refreshWorkspace: hydrateFromLocal,
+      refreshWorkspace: hydrateWorkspace,
       postActivity,
       logRotation,
       deleteRotation,
@@ -442,12 +385,12 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       activity,
       rotations,
       invites,
-      enterSandbox,
+      hasLocalImportData,
       exitSession,
       updateClockFormat,
       updateSnippetFormat,
       togglePinnedCity,
-      hydrateFromLocal,
+      hydrateWorkspace,
       postActivity,
       logRotation,
       deleteRotation,

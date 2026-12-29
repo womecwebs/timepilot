@@ -5,6 +5,7 @@ import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdBanner320x100, AdLeaderboard728x90, AdRectangle300x250, AdSkyscraper300x600 } from '@/components/ad-units';
 import { SITE_URL, generateBreadcrumbSchema, generateFAQSchema } from '@/lib/seo-config';
+import { buildSoftwareApplicationSchema } from '@/lib/json-ld';
 
 const PAGE_URL = `${SITE_URL}/tools/creator-drop-planner`;
 
@@ -94,6 +95,12 @@ export default function CreatorDropPlannerPage() {
       { name: 'Creator Drop Planner', url: PAGE_URL },
     ]),
     generateFAQSchema(faqs),
+    buildSoftwareApplicationSchema({
+      name: 'TimePilot Creator Drop Planner',
+      description: 'Preview launches across global audience markets with Reach Score presets, 1200x675 PNG launch cards, YouTube pinned comment snippets, and embed codes.',
+      url: PAGE_URL,
+      featureList: ['Audience Reach Score 0–100', 'Client-side PNG launch card export', 'YouTube pinned comment & embed snippets', 'Live shareable countdown URL'],
+    }),
   ];
 
   return (

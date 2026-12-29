@@ -44,7 +44,10 @@ import {
   Download,
   CalendarDays,
   Info,
+  Image as ImageIcon,
 } from 'lucide-react';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
 
 const BLOCK_STYLES: Record<
   CircadianBlock['type'],
@@ -96,6 +99,7 @@ export default function JetLagCalculatorPage() {
   const [flightHours, setFlightHours] = useState<number>(11.5);
   const [chronotype, setChronotype] = useState<Chronotype>('normal');
   const [tripLengthMode, setTripLengthMode] = useState<TripLengthMode>('long');
+  const [isReturnLeg, setIsReturnLeg] = useState<boolean>(false);
   const [icsStatus, setIcsStatus] = useState<string | null>(null);
   const [hasCalculated, setHasCalculated] = useState<boolean>(true);
   const [hydrated, setHydrated] = useState<boolean>(false);
@@ -106,36 +110,39 @@ export default function JetLagCalculatorPage() {
     setDepartureDate(todayIso);
   }, []);
 
+  const effectiveDep = isReturnLeg ? arrivalCity : departureCity;
+  const effectiveArr = isReturnLeg ? departureCity : arrivalCity;
+
   const routeEstimate = useMemo(() => {
-    if (!departureCity || !arrivalCity) return null;
-    return getRouteFlightEstimate(departureCity, arrivalCity);
-  }, [departureCity, arrivalCity]);
+    if (!effectiveDep || !effectiveArr) return null;
+    return getRouteFlightEstimate(effectiveDep, effectiveArr);
+  }, [effectiveDep, effectiveArr]);
 
   const result = useMemo(() => {
-    if (!hasCalculated || !departureCity || !arrivalCity || !hydrated) return null;
-    return calculateJetLag(departureCity, arrivalCity, flightHours);
-  }, [hasCalculated, departureCity, arrivalCity, flightHours, hydrated]);
+    if (!hasCalculated || !effectiveDep || !effectiveArr || !hydrated) return null;
+    return calculateJetLag(effectiveDep, effectiveArr, flightHours);
+  }, [hasCalculated, effectiveDep, effectiveArr, flightHours, hydrated]);
 
   const pragmaticPlan = useMemo(() => {
-    if (!result || !departureCity || !arrivalCity) return [];
+    if (!result || !effectiveDep || !effectiveArr) return [];
     return buildPragmaticCircadianPlan({
-      departure: departureCity,
-      arrival: arrivalCity,
+      departure: effectiveDep,
+      arrival: effectiveArr,
       departureDate,
       recoveryDays: result.recoveryDays,
       chronotype,
       tripLengthMode,
     });
-  }, [result, departureCity, arrivalCity, departureDate, chronotype, tripLengthMode]);
+  }, [result, effectiveDep, effectiveArr, departureDate, chronotype, tripLengthMode]);
 
   const signedDiff = useMemo(() => {
-    if (!departureCity || !arrivalCity || !hydrated) return 0;
+    if (!effectiveDep || !effectiveArr || !hydrated) return 0;
     return getTimeDifference(
-      departureCity,
-      arrivalCity,
+      effectiveDep,
+      effectiveArr,
       new Date(`${departureDate}T12:00:00Z`)
     );
-  }, [departureCity, arrivalCity, departureDate, hydrated]);
+  }, [effectiveDep, effectiveArr, departureDate, hydrated]);
 
   const handleCalculate = () => {
     if (!departureCity || !arrivalCity) return;
@@ -163,18 +170,84 @@ export default function JetLagCalculatorPage() {
   };
 
   const handleDownloadIcs = () => {
-    if (!departureCity || !arrivalCity || pragmaticPlan.length === 0) return;
-    const ics = buildJetLagIcs(departureCity, arrivalCity, pragmaticPlan);
+    if (!effectiveDep || !effectiveArr || pragmaticPlan.length === 0) return;
+    const ics = buildJetLagIcs(effectiveDep, effectiveArr, pragmaticPlan);
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `timepilot-jet-lag-${departureCity.citySlug}-to-${arrivalCity.citySlug}-${departureDate}.ics`;
+    a.download = `timepilot-jet-lag-${effectiveDep.citySlug}-to-${effectiveArr.citySlug}-${departureDate}.ics`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
     setIcsStatus('Calendar schedule (.ics) downloaded.');
+  };
+
+  const handleDownloadCheatSheetPng = () => {
+    if (!effectiveDep || !effectiveArr || !result) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.strokeStyle = '#27272a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, 1008, 1278);
+
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '600 22px monospace';
+    ctx.fillText('TIMEPILOT JET LAG CHEAT-SHEET', 76, 110);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 54px sans-serif';
+    ctx.fillText(`${effectiveDep.name} → ${effectiveArr.name}`, 76, 185);
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = '400 26px monospace';
+    ctx.fillText(
+      `${isReturnLeg ? 'Return Leg' : 'Outbound'} · ${departureDate} · ${Math.abs(signedDiff).toFixed(1)}h ${signedDiff >= 0 ? 'East' : 'West'}`,
+      76,
+      235
+    );
+
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(76, 280, 928, 110);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 32px sans-serif';
+    ctx.fillText(`Severity: ${result.severity.toUpperCase()}  ·  Recovery: ~${result.recoveryDays} days`, 108, 345);
+
+    let y = 450;
+    pragmaticPlan.slice(0, 4).forEach((day) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 26px sans-serif';
+      ctx.fillText(`${day.dayLabel} (${day.isoDate})`, 76, y);
+      y += 34;
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = '400 22px sans-serif';
+      ctx.fillText(day.summary.slice(0, 74), 76, y);
+      y += 36;
+      day.blocks.slice(0, 3).forEach((b) => {
+        ctx.fillStyle = '#e4e4e7';
+        ctx.font = '500 21px monospace';
+        ctx.fillText(`• ${b.label}: ${b.window}`, 96, y);
+        y += 32;
+      });
+      y += 28;
+    });
+
+    ctx.fillStyle = '#71717a';
+    ctx.font = '400 20px monospace';
+    ctx.fillText('timepilots.netlify.app/jet-lag-calculator', 76, 1265);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `timepilot-jetlag-${effectiveDep.citySlug}-${effectiveArr.citySlug}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setIcsStatus('Mobile dark PNG cheat-sheet downloaded.');
   };
 
   const severityColors = {
@@ -193,6 +266,17 @@ export default function JetLagCalculatorPage() {
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Jet Lag Calculator"
+        description="Build a day-by-day circadian light, sleep, caffeine, and meal recovery plan with round-trip toggle, .ics calendar export, and mobile PNG cheat-sheet."
+        url={canonicalUrl('/jet-lag-calculator')}
+        featureList={[
+          'Chronotype-aware circadian recovery schedule',
+          'Outbound and round-trip return leg toggle',
+          'One-click .ics calendar export',
+          'Downloadable dark mobile PNG cheat-sheet',
+        ]}
+      />
       {/* Editorial Dark-First Hero Header */}
       <header className="relative w-full overflow-hidden border-b border-neutral-800 bg-neutral-950">
         <img
@@ -267,21 +351,39 @@ export default function JetLagCalculatorPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Quick Pick Routes */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground mr-1">
-              Quick routes:
-            </span>
-            {QUICK_ROUTES.map((route) => (
+          {/* Quick Pick Routes & Round-Trip Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground mr-1">
+                Quick routes:
+              </span>
+              {QUICK_ROUTES.map((route) => (
+                <button
+                  key={route.label}
+                  type="button"
+                  onClick={() => applyQuickRoute(route.from, route.to)}
+                  className="rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-100/80 dark:bg-neutral-900/80 px-2.5 py-1 text-xs font-medium hover:border-foreground transition-colors"
+                >
+                  {route.label}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex border border-border bg-muted/40 p-0.5 text-xs">
               <button
-                key={route.label}
                 type="button"
-                onClick={() => applyQuickRoute(route.from, route.to)}
-                className="rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-100/80 dark:bg-neutral-900/80 px-2.5 py-1 text-xs font-medium hover:border-foreground transition-colors"
+                onClick={() => setIsReturnLeg(false)}
+                className={`px-2.5 py-1 font-medium transition-colors ${!isReturnLeg ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                {route.label}
+                Outbound
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setIsReturnLeg(true)}
+                className={`px-2.5 py-1 font-medium transition-colors ${isReturnLeg ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                Return Leg
+              </button>
+            </div>
           </div>
 
           {/* Route Pickers */}
@@ -503,7 +605,7 @@ export default function JetLagCalculatorPage() {
               <div>
                 <CardTitle>Jet Lag Assessment</CardTitle>
                 <CardDescription>
-                  {departureCity.name} → {arrivalCity.name} ·{' '}
+                  {effectiveDep?.name} → {effectiveArr?.name} ·{' '}
                   {signedDiff === 0
                     ? 'same UTC offset'
                     : `${Math.abs(signedDiff).toFixed(1)}h ${
@@ -511,10 +613,16 @@ export default function JetLagCalculatorPage() {
                       }`}
                 </CardDescription>
               </div>
-              <Button onClick={handleDownloadIcs} variant="outline" size="sm">
-                <Download className="mr-2 h-4 w-4" />
-                Download .ics Schedule
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={handleDownloadCheatSheetPng} variant="outline" size="sm">
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  Save PNG Card
+                </Button>
+                <Button onClick={handleDownloadIcs} variant="outline" size="sm">
+                  <Download className="mr-2 h-4 w-4" />
+                  Download .ics Schedule
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-6">
               {icsStatus && (
@@ -522,6 +630,14 @@ export default function JetLagCalculatorPage() {
                   {icsStatus}
                 </div>
               )}
+              <div className="border border-border bg-muted/30 px-4 py-3 text-xs text-foreground">
+                <strong>In-flight sleep cue:</strong>{' '}
+                {signedDiff > 2
+                  ? `Flying east (${effectiveDep?.name} → ${effectiveArr?.name}): sleep during the first half of the flight, dim screens, then seek bright light on morning arrival.`
+                  : signedDiff < -2
+                    ? `Flying west (${effectiveDep?.name} → ${effectiveArr?.name}): stay awake during the first half of the flight, delay sleep toward destination bedtime.`
+                    : 'Minimal timezone shift — sleep according to your normal local bedtime.'}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                 <div className="flex items-center gap-3 p-4 rounded-lg bg-muted/50 border border-border">

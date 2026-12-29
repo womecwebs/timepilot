@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, RotateCcw } from 'lucide-react';
+import { Bookmark, Check, Copy, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cities } from '@/lib/timezone-data';
 import { zonedDateTimeToUtc } from '@/lib/timezone-utils';
@@ -15,6 +15,13 @@ import {
 } from '@/lib/discord-utils';
 import { localStorageAdapter } from '@/lib/storage/local-adapter';
 import type { ClockFormat } from '@/lib/storage/types';
+import {
+  deleteTemplate,
+  getSavedTemplates,
+  saveTemplate,
+  type SavedTemplate,
+} from '@/lib/user-pins';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { trackEvent } from '@/lib/analytics';
 
 function getDatePartsInZone(date: Date, timezone: string) {
@@ -35,6 +42,8 @@ function getDatePartsInZone(date: Date, timezone: string) {
   };
 }
 
+type SeriesInterval = 'daily' | 'weekly' | 'biweekly';
+
 export function DiscordTimestampClient() {
   const [timezone, setTimezone] = useState('UTC');
   const [dateStr, setDateStr] = useState('2026-12-28');
@@ -42,14 +51,24 @@ export function DiscordTimestampClient() {
   const [unixRaw, setUnixRaw] = useState('');
   const [announcementTitle, setAnnouncementTitle] = useState('Live Stream Starts Soon');
   const [includeLiveLink, setIncludeLiveLink] = useState(true);
+  const [mentionEveryone, setMentionEveryone] = useState(false);
   const [clockFormat, setClockFormat] = useState<ClockFormat>('24h');
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Bulk series generator
+  const [seriesInterval, setSeriesInterval] = useState<SeriesInterval>('weekly');
+  const [seriesCount, setSeriesCount] = useState<number>(4);
+
+  // Local templates (up to 5)
+  const [templates, setTemplates] = useState<SavedTemplate[]>([]);
+  const [templateName, setTemplateName] = useState('');
 
   useEffect(() => {
     setNowMs(Date.now());
     const prefs = localStorageAdapter.getPreferences();
     setClockFormat(prefs.clockFormat);
+    setTemplates(getSavedTemplates('discord'));
 
     let detectedTz = 'UTC';
     try {
@@ -95,10 +114,139 @@ export function DiscordTimestampClient() {
     return Array.from(set).sort();
   }, [timezone]);
 
-  const announcement = useMemo(
+  const rawAnnouncement = useMemo(
     () => buildDiscordAnnouncement(announcementTitle, unixSeconds, includeLiveLink),
     [announcementTitle, unixSeconds, includeLiveLink]
   );
+
+  const announcement = useMemo(
+    () => (mentionEveryone ? `@everyone\n${rawAnnouncement}` : rawAnnouncement),
+    [mentionEveryone, rawAnnouncement]
+  );
+
+  const previewFull = useMemo(
+    () =>
+      previewDiscordFormat(
+        unixSeconds,
+        'F',
+        timezone,
+        nowMs ?? unixSeconds * 1000,
+        clockFormat === '12h'
+      ),
+    [unixSeconds, timezone, nowMs, clockFormat]
+  );
+  const previewRelative = useMemo(
+    () =>
+      previewDiscordFormat(
+        unixSeconds,
+        'R',
+        timezone,
+        nowMs ?? unixSeconds * 1000,
+        clockFormat === '12h'
+      ),
+    [unixSeconds, timezone, nowMs, clockFormat]
+  );
+
+  const bulkSeries = useMemo(() => {
+    const stepDays = seriesInterval === 'daily' ? 1 : seriesInterval === 'biweekly' ? 14 : 7;
+    const count = Math.max(2, Math.min(8, seriesCount));
+    const items: Array<{ idx: number; unix: number; preview: string; line: string }> = [];
+    for (let i = 0; i < count; i++) {
+      const u = unixSeconds + i * stepDays * 86_400;
+      const preview = previewDiscordFormat(
+        u,
+        'F',
+        timezone,
+        nowMs ?? unixSeconds * 1000,
+        clockFormat === '12h'
+      );
+      items.push({
+        idx: i + 1,
+        unix: u,
+        preview,
+        line: `${i + 1}. ${announcementTitle.trim() || 'Session'} — ${buildDiscordTag(u, 'F')} (${buildDiscordTag(u, 'R')})`,
+      });
+    }
+    return items;
+  }, [seriesInterval, seriesCount, unixSeconds, timezone, nowMs, clockFormat, announcementTitle]);
+
+  const bulkMarkdown = useMemo(
+    () =>
+      [
+        mentionEveryone ? '@everyone' : null,
+        `**${announcementTitle.trim() || 'Event Series'} (${seriesCount} ${seriesInterval})**`,
+        ...bulkSeries.map((item) => item.line),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    [mentionEveryone, announcementTitle, seriesCount, seriesInterval, bulkSeries]
+  );
+
+  const applyQuickChip = (chip: string) => {
+    const base = new Date();
+    let target = new Date(base.getTime());
+    if (chip === '+15m') target = new Date(base.getTime() + 15 * 60_000);
+    else if (chip === '+1h') target = new Date(base.getTime() + 3_600_000);
+    else if (chip === 'tonight') {
+      const p = getDatePartsInZone(base, timezone);
+      const [y, m, d] = p.dateStr.split('-').map(Number);
+      target = zonedDateTimeToUtc({ year: y, month: m, day: d, hour: 20, minute: 0 }, timezone);
+    } else if (chip === 'tomorrow') {
+      const tom = new Date(base.getTime() + 86_400_000);
+      const p = getDatePartsInZone(tom, timezone);
+      const [y, m, d] = p.dateStr.split('-').map(Number);
+      target = zonedDateTimeToUtc({ year: y, month: m, day: d, hour: 9, minute: 0 }, timezone);
+    } else if (chip === 'next-fri') {
+      const dow = base.getUTCDay();
+      const daysToFri = (5 - dow + 7) % 7 || 7;
+      const fri = new Date(base.getTime() + daysToFri * 86_400_000);
+      const p = getDatePartsInZone(fri, timezone);
+      const [y, m, d] = p.dateStr.split('-').map(Number);
+      target = zonedDateTimeToUtc({ year: y, month: m, day: d, hour: 20, minute: 0 }, timezone);
+    } else if (chip === 'weekend') {
+      const dow = base.getUTCDay();
+      const daysToSat = (6 - dow + 7) % 7 || 7;
+      const sat = new Date(base.getTime() + daysToSat * 86_400_000);
+      const p = getDatePartsInZone(sat, timezone);
+      const [y, m, d] = p.dateStr.split('-').map(Number);
+      target = zonedDateTimeToUtc({ year: y, month: m, day: d, hour: 15, minute: 0 }, timezone);
+    }
+    const parts = getDatePartsInZone(target, timezone);
+    setDateStr(parts.dateStr);
+    setTimeStr(parts.timeStr);
+    setUnixRaw('');
+  };
+
+  const handleSaveTemplate = () => {
+    const label = templateName.trim() || announcementTitle.trim() || 'Discord template';
+    const updated = saveTemplate(
+      {
+        name: label,
+        body: announcementTitle.trim() || 'Live Stream Starts Soon',
+        meta: {
+          scope: 'discord',
+          timeStr,
+          timezone,
+          mentionEveryone,
+          includeLiveLink,
+        },
+      },
+      5
+    );
+    setTemplates(updated);
+    setTemplateName('');
+    toast.success(`Saved "${label}" template`);
+  };
+
+  const applyTemplate = (tpl: SavedTemplate) => {
+    setAnnouncementTitle(tpl.body);
+    if (typeof tpl.meta?.timeStr === 'string') setTimeStr(tpl.meta.timeStr);
+    if (typeof tpl.meta?.timezone === 'string') setTimezone(tpl.meta.timezone);
+    setMentionEveryone(Boolean(tpl.meta?.mentionEveryone));
+    setIncludeLiveLink(tpl.meta?.includeLiveLink !== false);
+    setUnixRaw('');
+    toast.success(`Loaded "${tpl.name}"`);
+  };
 
   const handleCopy = async (text: string, key: string, codeLabel: string) => {
     try {
@@ -143,7 +291,7 @@ export function DiscordTimestampClient() {
               Discord automatically converts every tag below into each viewer’s local clock.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
               aria-label="Preview clock format"
@@ -176,7 +324,32 @@ export function DiscordTimestampClient() {
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Now
             </button>
+            <SaveToDashboardLink href="/dashboard/discord" />
           </div>
+        </div>
+
+        {/* Quick Time Chips */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            Quick jump:
+          </span>
+          {[
+            ['+15m', '+15m'],
+            ['+1h', '+1h'],
+            ['tonight', 'Tonight 8pm'],
+            ['tomorrow', 'Tomorrow 9am'],
+            ['next-fri', 'Next Fri 8pm'],
+            ['weekend', 'Weekend'],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => applyQuickChip(id)}
+              className="border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -339,26 +512,37 @@ export function DiscordTimestampClient() {
         </div>
       </section>
 
-      {/* Ready-to-Paste Announcement Block */}
+      {/* Live Discord Message Composer Preview + Announcement Builder */}
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Announcement block builder
+              Live Discord message preview &amp; composer
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Combine full date/time and ticking countdown in one ready-to-paste Discord message.
+              See exactly how your formatted announcement renders inside a Discord dark channel before posting.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              checked={includeLiveLink}
-              onChange={(e) => setIncludeLiveLink(e.target.checked)}
-              className="rounded border-border"
-            />
-            Include live countdown link
-          </label>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mentionEveryone}
+                onChange={(e) => setMentionEveryone(e.target.checked)}
+                className="rounded border-border"
+              />
+              @everyone ping
+            </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeLiveLink}
+                onChange={(e) => setIncludeLiveLink(e.target.checked)}
+                className="rounded border-border"
+              />
+              Include countdown link
+            </label>
+          </div>
         </div>
 
         <input
@@ -370,11 +554,74 @@ export function DiscordTimestampClient() {
           className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
         />
 
-        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground tabular-nums">
+        {/* Realistic Discord Dark Bubble */}
+        <div className="border border-neutral-800 bg-[#313338] p-4 text-[#dbdee1] space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-full bg-neutral-900 border border-white/10 flex items-center justify-center font-mono text-xs font-bold text-white">
+              TP
+            </div>
+            <div className="leading-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold text-white">Announcements</span>
+                <span className="bg-[#5865f2] px-1 py-0.5 text-[9px] font-bold uppercase text-white rounded">
+                  APP
+                </span>
+                <span className="text-[11px] text-[#949ba4]">Today</span>
+              </div>
+            </div>
+          </div>
+          <div className="pl-10 space-y-1 text-sm leading-relaxed">
+            {mentionEveryone && (
+              <span className="inline-block rounded bg-[#5865f2]/30 px-1 text-[#c9cdfb] font-medium">
+                @everyone
+              </span>
+            )}
+            <p className="font-bold text-white">
+              {announcementTitle.trim() || 'Live Stream Starts Soon'}
+            </p>
+            <p>
+              Starts{' '}
+              <span className="rounded bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
+                {previewFull}
+              </span>{' '}
+              (
+              <span className="rounded bg-[#404249] px-1.5 py-0.5 font-mono text-xs text-white">
+                {previewRelative}
+              </span>
+              )
+            </p>
+            {includeLiveLink && (
+              <p className="text-xs text-[#00a8fc] underline">
+                timepilots.netlify.app/tools/creator-drop-planner
+              </p>
+            )}
+          </div>
+        </div>
+
+        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground tabular-nums tp-scrollbar">
           {announcement}
         </pre>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Save Template inline */}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder="Template name..."
+              className="h-9 w-44 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+            />
+            <button
+              type="button"
+              onClick={handleSaveTemplate}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-accent"
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Save template
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => handleCopy(announcement, 'announcement', 'announcement block')}
@@ -392,6 +639,98 @@ export function DiscordTimestampClient() {
               </>
             )}
           </button>
+        </div>
+
+        {templates.length > 0 && (
+          <div className="border-t border-border pt-3 space-y-2">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Saved local templates ({templates.length}/5)
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {templates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="inline-flex items-center border border-border bg-muted/40 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="px-2.5 py-1.5 font-medium text-foreground hover:bg-accent"
+                  >
+                    {tpl.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTemplates(deleteTemplate(tpl.id, 'discord'))}
+                    aria-label={`Delete ${tpl.name}`}
+                    className="border-l border-border px-2 py-1.5 text-muted-foreground hover:text-red-400"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Bulk Event Series Generator */}
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              Bulk event series generator
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Generate 2–8 recurring Discord event tags in one paste-ready block.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={seriesInterval}
+              onChange={(e) => setSeriesInterval(e.target.value as SeriesInterval)}
+              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="biweekly">Biweekly</option>
+            </select>
+            <select
+              value={seriesCount}
+              onChange={(e) => setSeriesCount(Number(e.target.value))}
+              className="h-9 rounded-md border border-border bg-background px-2.5 text-xs font-mono text-foreground"
+            >
+              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n} events
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleCopy(bulkMarkdown, 'series', 'series markdown')}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-foreground px-3.5 text-xs font-semibold text-background hover:bg-foreground/90"
+            >
+              {copiedKey === 'series' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              Copy series
+            </button>
+          </div>
+        </div>
+
+        <div className="divide-y divide-border rounded-md border border-border overflow-hidden text-xs">
+          {bulkSeries.map((item) => (
+            <div
+              key={item.idx}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 bg-background/60"
+            >
+              <span className="font-medium text-foreground">
+                #{item.idx} · {item.preview}
+              </span>
+              <code className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {buildDiscordTag(item.unix, 'F')} ({buildDiscordTag(item.unix, 'R')})
+              </code>
+            </div>
+          ))}
         </div>
       </section>
     </div>

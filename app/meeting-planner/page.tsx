@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { CitySearch } from '@/components/city-search';
 import { City, cities } from '@/lib/timezone-data';
 import {
@@ -12,16 +13,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   CalendarDays,
-  Clock,
   Users,
   Plus,
   X,
   Check,
+  Copy,
   AlertCircle,
+  Vote,
 } from 'lucide-react';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
 
 interface CitySelection extends City {
   selected: boolean;
@@ -30,6 +35,19 @@ interface CitySelection extends City {
 export default function MeetingPlannerPage() {
   const [citiesList, setCitiesList] = useState<CitySelection[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [priorityMode, setPriorityMode] = useState<'equal' | 'early' | 'client'>('equal');
+  const [copiedTop, setCopiedTop] = useState(false);
+
+  useEffect(() => {
+    const defaults = ['london', 'new-york', 'tokyo']
+      .map((slug) => cities.find((c) => c.citySlug === slug))
+      .filter((c): c is City => Boolean(c))
+      .map((c) => ({ ...c, selected: true }));
+    if (defaults.length >= 2) {
+      setCitiesList(defaults);
+      setShowResults(true);
+    }
+  }, []);
 
   const addCity = (city: City) => {
     if (!citiesList.some((c) => c.id === city.id)) {
@@ -48,10 +66,42 @@ export default function MeetingPlannerPage() {
   };
 
   const activeCities = citiesList.filter((c) => c.selected);
-  const meetingSuggestions = findBestMeetingTimes(activeCities);
+  const rawSuggestions = findBestMeetingTimes(activeCities);
+  const meetingSuggestions = rawSuggestions.slice().sort((a, b) => {
+    if (priorityMode === 'early') return a.time.localeCompare(b.time);
+    if (priorityMode === 'client') return b.overlapHours - a.overlapHours || b.time.localeCompare(a.time);
+    return b.overlapHours - a.overlapHours;
+  });
+
+  const copyTopThree = async () => {
+    const top = meetingSuggestions.slice(0, 3);
+    if (!top.length) return;
+    const text = [
+      `Meeting options (${activeCities.map((c) => c.name).join(', ')}) · Priority: ${priorityMode}`,
+      ...top.map((s, i) => `${i + 1}. ${s.time} (${s.overlapHours}h overlap)`),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTop(true);
+      setTimeout(() => setCopiedTop(false), 1800);
+    } catch {
+      // Clipboard blocked
+    }
+  };
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Meeting Planner"
+        description="Find fair multi-city meeting windows across global time zones with priority weighting, visual overlap timelines, and async poll export."
+        url={canonicalUrl('/meeting-planner')}
+        featureList={[
+          'Multi-city business-hour overlap finder',
+          'Fairness priority weighting modes',
+          'Copy top 3 meeting options',
+          'One-click async poll handoff',
+        ]}
+      />
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <CalendarDays className="h-10 w-10 text-foreground mx-auto mb-3" />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
@@ -93,11 +143,12 @@ export default function MeetingPlannerPage() {
 
       {/* City Selection */}
       <Card className="max-w-3xl mx-auto mb-8">
-        <CardHeader>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
             Add Participants ({citiesList.length} cities)
           </CardTitle>
+          <SaveToDashboardLink href="/dashboard/scrubber" label="Save to Dashboard" />
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Search */}
@@ -216,15 +267,49 @@ export default function MeetingPlannerPage() {
 
           {/* Meeting Suggestions */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <CardTitle>Recommended Meeting Times</CardTitle>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'equal', label: 'Equal Fairness' },
+                  { id: 'early', label: 'Protect Early Birds' },
+                  { id: 'client', label: 'Client-First' },
+                ].map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setPriorityMode(mode.id as 'equal' | 'early' | 'client')}
+                    className={`border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      priorityMode === mode.id
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-border text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
             </CardHeader>
             <CardContent>
               {meetingSuggestions.length > 0 ? (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Check className="h-4 w-4 text-green-500" />
-                    All times shown are within business hours for all selected cities
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Check className="h-4 w-4 text-green-500" />
+                      All times shown are within business hours for all selected cities
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={copyTopThree}>
+                        {copiedTop ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+                        {copiedTop ? 'Copied Top 3' : 'Copy Top 3 Options'}
+                      </Button>
+                      <Button size="sm" asChild variant="outline">
+                        <Link href="/poll">
+                          <Vote className="mr-1.5 h-3.5 w-3.5" />
+                          Send Top 3 to Poll
+                        </Link>
+                      </Button>
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {meetingSuggestions.slice(0, 12).map((suggestion, i) => (

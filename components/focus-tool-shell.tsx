@@ -118,10 +118,11 @@ export function FocusToolShell({
       {/* Main Tool Stage: natural flow normally, desktop viewport-locked dashboard when scrolled */}
       <div
         ref={stageRef}
+        data-tp-focus-mode="stage"
         className={
           showFocusOverlay
-            ? 'fixed inset-0 z-40 flex flex-col bg-background text-foreground'
-            : 'relative w-full'
+            ? 'fixed inset-0 z-40 flex flex-col bg-background text-foreground tp-scrollbar'
+            : 'relative w-full tp-scrollbar'
         }
       >
         {/* Top Affiliate Banner */}
@@ -141,7 +142,7 @@ export function FocusToolShell({
         <div
           className={
             showFocusOverlay
-              ? 'min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-16'
+              ? 'min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-16 tp-scrollbar'
               : 'container mx-auto max-w-7xl px-4 py-8'
           }
         >

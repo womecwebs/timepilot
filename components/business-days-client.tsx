@@ -4,7 +4,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { countryInfo } from '@/lib/country-info';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CalendarDays, CheckCircle2, Info, Plus, Minus, ArrowRight } from 'lucide-react';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Info,
+  Minus,
+  Plus,
+} from 'lucide-react';
+import { toast } from 'sonner';
 
 interface HolidayItem {
   date: string;
@@ -19,7 +31,7 @@ function getWeekendDays(countryName: string): number[] {
   const info = countryInfo[countryName];
   if (!info) return [0, 6];
   if (info.weekend === 'Friday and Saturday') return [5, 6];
-  return [0, 6]; // Sun=0, Sat=6 (covers standard Sat–Sun & UAE private Mon–Fri default)
+  return [0, 6];
 }
 
 function getYearsInRange(startIso: string, endIso: string): number[] {
@@ -57,6 +69,8 @@ export function BusinessDaysClient() {
   const [primaryCountry, setPrimaryCountry] = useState<string>('United States');
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
   const [secondaryCountry, setSecondaryCountry] = useState<string>('United Kingdom');
+  const [hoursPerDay, setHoursPerDay] = useState<number>(8);
+  const [copiedClause, setCopiedClause] = useState<boolean>(false);
 
   const [holidayCache, setHolidayCache] = useState<Record<string, HolidayItem[]>>({});
   const [loading, setLoading] = useState<boolean>(false);
@@ -167,6 +181,7 @@ export function BusinessDaysClient() {
     let businessDays = 0;
     let weekendDays = 0;
     const excludedHolidays: Array<{ date: string; label: string }> = [];
+    const calendarCells: Array<{ date: string; kind: 'work' | 'weekend' | 'holiday'; title: string }> = [];
 
     for (let i = 0; i < totalCalendarDays; i++) {
       const cur = new Date(lo + i * 86_400_000);
@@ -177,6 +192,7 @@ export function BusinessDaysClient() {
       const isWknd2 = compareEnabled && secondaryWeekend.includes(dow);
       if (isWknd1 || isWknd2) {
         weekendDays += 1;
+        if (i < 42) calendarCells.push({ date: iso, kind: 'weekend', title: `${iso} (Weekend)` });
         continue;
       }
 
@@ -186,14 +202,17 @@ export function BusinessDaysClient() {
         const parts: string[] = [];
         if (name1) parts.push(`${primaryCountry}: ${name1}`);
         if (name2) parts.push(`${secondaryCountry}: ${name2}`);
-        excludedHolidays.push({ date: iso, label: parts.join(' · ') });
+        const label = parts.join(' · ');
+        excludedHolidays.push({ date: iso, label });
+        if (i < 42) calendarCells.push({ date: iso, kind: 'holiday', title: `${iso} (${label})` });
         continue;
       }
 
       businessDays += 1;
+      if (i < 42) calendarCells.push({ date: iso, kind: 'work', title: `${iso} (Business day)` });
     }
 
-    return { totalCalendarDays, businessDays, weekendDays, excludedHolidays };
+    return { totalCalendarDays, businessDays, weekendDays, excludedHolidays, calendarCells };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, startDate, endDate, primaryCountry, secondaryCountry, compareEnabled, holidayCache, primaryWeekend, secondaryWeekend]);
 
@@ -245,8 +264,60 @@ export function BusinessDaysClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, startDate, addCount, direction, primaryCountry, secondaryCountry, compareEnabled, holidayCache, primaryWeekend, secondaryWeekend]);
 
-  const activeHolidays = mode === 'between' ? betweenResult?.excludedHolidays ?? [] : addResult?.excludedHolidays ?? [];
+  const applySla = (days: number) => {
+    setMode('add');
+    setDirection('add');
+    setAddCount(days);
+    toast.success(`Set SLA preset: Net ${days} business days`);
+  };
+
+  const activeHolidays =
+    mode === 'between'
+      ? betweenResult?.excludedHolidays ?? []
+      : addResult?.excludedHolidays ?? [];
+  const activeBusinessDays =
+    mode === 'between' ? betweenResult?.businessDays ?? 0 : addResult?.counted ?? 0;
   const primaryNote = countryInfo[primaryCountry]?.weekend;
+
+  const contractClause = useMemo(() => {
+    const scope = compareEnabled ? `${primaryCountry} and ${secondaryCountry}` : primaryCountry;
+    if (mode === 'between' && betweenResult) {
+      return `The delivery period from ${startDate} through ${endDate} comprises ${betweenResult.businessDays} business days (${activeBusinessDays * hoursPerDay} billable hours at ${hoursPerDay}h/day), excluding weekends and ${betweenResult.excludedHolidays.length} public holiday(s) observed in ${scope}.`;
+    }
+    if (mode === 'add' && addResult) {
+      return `Payment/delivery is due within ${addResult.counted} business days of ${startDate} (target date: ${addResult.resultIso}), excluding local weekends and ${addResult.excludedHolidays.length} public holiday(s) observed in ${scope}.`;
+    }
+    return '';
+  }, [compareEnabled, primaryCountry, secondaryCountry, mode, betweenResult, addResult, startDate, endDate, activeBusinessDays, hoursPerDay]);
+
+  const handleCopyClause = async () => {
+    if (!contractClause) return;
+    try {
+      await navigator.clipboard.writeText(contractClause);
+      setCopiedClause(true);
+      toast.success('Copied contract clause');
+      setTimeout(() => setCopiedClause(false), 1800);
+    } catch {
+      toast.error('Clipboard access was blocked.');
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const rows = [
+      'date,reason',
+      ...activeHolidays.map((h) => `${h.date},"${h.label.replace(/"/g, '""')}"`),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `timepilot-excluded-holidays-${startDate}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success('Downloaded excluded-dates CSV');
+  };
 
   return (
     <div className="space-y-6">
@@ -262,31 +333,50 @@ export function BusinessDaysClient() {
                 Accounts for local weekends (Mon–Fri or Sun–Thu) and live public holidays across 42 countries.
               </CardDescription>
             </div>
-            <div className="inline-flex rounded-md border border-border overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setMode('between')}
-                className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  mode === 'between' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
-                }`}
-              >
-                Between Dates
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('add')}
-                className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  mode === 'add' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
-                }`}
-              >
-                Add / Subtract Days
-              </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-md border border-border overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setMode('between')}
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    mode === 'between' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
+                  }`}
+                >
+                  Between Dates
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('add')}
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    mode === 'add' ? 'bg-foreground text-background' : 'bg-muted/40 hover:bg-muted'
+                  }`}
+                >
+                  Add / Subtract Days
+                </button>
+              </div>
+              <SaveToDashboardLink href="/dashboard/business-days" />
             </div>
           </div>
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {/* Date Controls */}
+          {/* SLA Deadline Quick Chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              SLA Presets:
+            </span>
+            {[15, 30, 60, 90].map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => applySla(d)}
+                className="border border-border bg-muted/40 px-2.5 py-1 text-xs font-mono font-medium text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+              >
+                Net {d}
+              </button>
+            ))}
+          </div>
+
           {mode === 'between' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
@@ -439,7 +529,7 @@ export function BusinessDaysClient() {
         </CardContent>
       </Card>
 
-      {/* Output Summary */}
+      {/* Output Summary + Billable Hours */}
       {mode === 'between' && betweenResult && (
         <Card className="border-neutral-300 dark:border-neutral-700">
           <CardHeader>
@@ -473,6 +563,43 @@ export function BusinessDaysClient() {
                 <div className="text-xs text-muted-foreground mt-1">Holidays Excluded</div>
               </div>
             </div>
+
+            {/* Mini Visual Calendar Breakdown Grid (first 42 days) */}
+            {betweenResult.calendarCells.length > 0 && (
+              <div className="space-y-2 border-t border-border pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>Visual breakdown (first {betweenResult.calendarCells.length} days)</span>
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 bg-emerald-500/70 inline-block" /> Workday
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 bg-neutral-500/40 inline-block" /> Weekend
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2.5 w-2.5 bg-amber-500/80 inline-block" /> Holiday
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-7 sm:grid-cols-[repeat(14,minmax(0,1fr))] gap-1">
+                  {betweenResult.calendarCells.map((cell) => (
+                    <div
+                      key={cell.date}
+                      title={cell.title}
+                      className={`h-7 flex items-center justify-center font-mono text-[10px] border ${
+                        cell.kind === 'work'
+                          ? 'border-emerald-500/40 bg-emerald-500/20 text-foreground'
+                          : cell.kind === 'holiday'
+                            ? 'border-amber-500/50 bg-amber-500/30 text-amber-200 font-bold'
+                            : 'border-border bg-muted/40 text-muted-foreground'
+                      }`}
+                    >
+                      {cell.date.slice(8)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -504,6 +631,52 @@ export function BusinessDaysClient() {
           </CardContent>
         </Card>
       )}
+
+      {/* Billable Hours Summary + Contract Clause + CSV */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">Billable Hours &amp; Contract Clause</CardTitle>
+              <CardDescription className="text-xs">
+                {activeBusinessDays} business days × {hoursPerDay}h/day ={' '}
+                <strong className="font-mono text-foreground">{activeBusinessDays * hoursPerDay} billable hours</strong>
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-1 border border-border bg-background p-0.5 text-xs">
+              {[6, 7, 7.5, 8].map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => setHoursPerDay(h)}
+                  className={`px-2 py-1 font-mono transition-colors ${
+                    hoursPerDay === h
+                      ? 'bg-foreground text-background font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {h}h
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="border border-border bg-muted/40 p-3 text-xs leading-relaxed text-foreground">
+            {contractClause}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={handleCopyClause}>
+              {copiedClause ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+              {copiedClause ? 'Copied clause' : 'Copy contract clause'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleDownloadCsv} disabled={activeHolidays.length === 0}>
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Download excluded-dates CSV
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Excluded Holiday List */}
       <Card>

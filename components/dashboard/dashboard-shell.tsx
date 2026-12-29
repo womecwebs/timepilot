@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plane,
   Radio,
   Search,
@@ -27,12 +29,12 @@ import { openCommandPalette } from '@/components/command-palette';
 import { DashboardAuthGate } from './dashboard-auth-gate';
 import { useDashboard } from './dashboard-provider';
 
+const SIDEBAR_COLLAPSED_KEY = 'tp_dashboard_sidebar_collapsed';
+
 const NAV_GROUPS = [
   {
     label: 'Workspace',
-    items: [
-      { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-    ],
+    items: [{ label: 'Overview', href: '/dashboard', icon: LayoutDashboard }],
   },
   {
     label: 'Teams & Meetings',
@@ -61,9 +63,7 @@ const NAV_GROUPS = [
   },
   {
     label: 'Account',
-    items: [
-      { label: 'Settings & Sync', href: '/dashboard/settings', icon: Settings },
-    ],
+    items: [{ label: 'Settings', href: '/dashboard/settings', icon: Settings }],
   },
 ] as const;
 
@@ -79,13 +79,35 @@ const ROUTE_TITLES: Record<string, string> = {
   '/dashboard/discord': 'Discord Timestamp Generator',
   '/dashboard/drops': 'Creator Drop Planner',
   '/dashboard/travel': 'Travel & Jet Lag Suite',
-  '/dashboard/settings': 'Settings & Cloud Sync',
+  '/dashboard/settings': 'Settings & Account',
 };
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { loading, user, preferences, updateClockFormat, exitSession } = useDashboard();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+      if (saved === '1') setCollapsed(true);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   if (loading) {
     return (
@@ -101,30 +123,53 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const pageTitle = ROUTE_TITLES[pathname || '/dashboard'] || 'Workspace';
 
-  const SidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-neutral-950 text-white">
+  const renderSidebarContent = (isCollapsed: boolean, isMobile = false) => (
+    <div className="flex h-full flex-col justify-between bg-neutral-950 text-white tp-scrollbar">
       <div>
-        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-          <Link href="/dashboard" className="flex items-center gap-2 font-bold text-base tracking-tight text-white">
-            <Globe className="h-4 w-4" />
-            <span>TimePilot</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close sidebar"
-            className="lg:hidden text-neutral-400 hover:text-white"
+        <div
+          className={`flex h-14 items-center border-b border-white/10 ${
+            isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+          }`}
+        >
+          <Link
+            href="/dashboard"
+            title="TimePilot Dashboard"
+            className="flex items-center gap-2 font-bold text-base tracking-tight text-white"
           >
-            <X className="h-4 w-4" />
-          </button>
+            <Globe className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span>TimePilot</span>}
+          </Link>
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close sidebar"
+              className="lg:hidden text-neutral-400 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          {!isMobile && !isCollapsed && (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="hidden lg:flex h-7 w-7 items-center justify-center text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="space-y-5 p-3" aria-label="Dashboard navigation">
+        <nav className={`space-y-4 ${isCollapsed ? 'p-2' : 'p-3'}`} aria-label="Dashboard navigation">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="space-y-1">
-              <p className="px-2.5 text-[11px] font-medium text-neutral-500">
-                {group.label}
-              </p>
+              {!isCollapsed && (
+                <p className="px-2.5 text-[11px] font-medium text-neutral-500">
+                  {group.label}
+                </p>
+              )}
               {group.items.map((item) => {
                 const active =
                   item.href === '/dashboard'
@@ -135,15 +180,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    title={isCollapsed ? item.label : undefined}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-2.5 py-2 text-sm transition-colors ${
+                    className={`flex items-center transition-colors ${
+                      isCollapsed
+                        ? 'justify-center px-0 py-2.5'
+                        : 'gap-2.5 px-2.5 py-2 text-sm'
+                    } ${
                       active
                         ? 'bg-white text-neutral-950 font-semibold'
                         : 'text-neutral-300 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    {!isCollapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
               })}
@@ -152,36 +202,65 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      <div className="border-t border-white/10 p-3 space-y-2">
-        <Link
-          href="/"
-          className="block px-2.5 py-1.5 text-xs text-neutral-400 transition-colors hover:text-white"
-        >
-          View public site
-        </Link>
-        <div className="border border-white/10 bg-white/5 px-3 py-2.5">
-          <p className="truncate text-xs font-medium text-white">{user.name}</p>
-          <p className="truncate text-[11px] text-neutral-400">
-            {user.mode === 'supabase' ? 'Supabase cloud synced' : 'Local sandbox preview'}
-          </p>
-          <button
-            type="button"
-            onClick={exitSession}
-            className="mt-2.5 flex items-center gap-1.5 text-[11px] text-neutral-300 transition-colors hover:text-white"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>{user.mode === 'supabase' ? 'Sign out' : 'Exit sandbox'}</span>
-          </button>
-        </div>
+      <div className={`border-t border-white/10 space-y-2 ${isCollapsed ? 'p-2' : 'p-3'}`}>
+        {!isCollapsed ? (
+          <>
+            <Link
+              href="/"
+              className="block px-2.5 py-1.5 text-xs text-neutral-400 transition-colors hover:text-white"
+            >
+              View public site
+            </Link>
+            <div className="border border-white/10 bg-white/5 px-3 py-2.5">
+              <p className="truncate text-xs font-medium text-white">{user.name}</p>
+              <p className="truncate text-[11px] text-neutral-400">
+                {user.email || 'Cloud synced'}
+              </p>
+              <button
+                type="button"
+                onClick={exitSession}
+                className="mt-2.5 flex items-center gap-1.5 text-[11px] text-neutral-300 transition-colors hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="flex h-9 w-9 items-center justify-center text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={exitSession}
+              aria-label="Sign out"
+              title={`Sign out (${user.name})`}
+              className="flex h-9 w-9 items-center justify-center text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white flex">
-      {/* Fixed Desktop Sidebar */}
-      <aside className="hidden lg:block w-[248px] shrink-0 border-r border-white/10 sticky top-0 h-screen overflow-y-auto">
-        {SidebarContent}
+    <div className="min-h-screen bg-neutral-950 text-white flex tp-scrollbar">
+      {/* Collapsible Desktop Sidebar */}
+      <aside
+        className={`hidden lg:block shrink-0 border-r border-white/10 sticky top-0 h-screen overflow-y-auto tp-scrollbar transition-[width] duration-200 ease-out ${
+          collapsed ? 'w-[68px]' : 'w-[248px]'
+        }`}
+      >
+        {renderSidebarContent(collapsed, false)}
       </aside>
 
       {/* Mobile Drawer */}
@@ -190,8 +269,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-0 z-50 flex lg:hidden bg-black/70 backdrop-blur-sm"
           onClick={() => setMobileOpen(false)}
         >
-          <div className="w-[260px] h-full border-r border-white/10" onClick={(e) => e.stopPropagation()}>
-            {SidebarContent}
+          <div
+            className="w-[260px] h-full border-r border-white/10 overflow-y-auto tp-scrollbar"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {renderSidebarContent(false, true)}
           </div>
         </div>
       )}
@@ -208,6 +290,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               className="lg:hidden flex h-8 w-8 items-center justify-center border border-white/20 text-neutral-300"
             >
               <Menu className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:flex h-8 w-8 items-center justify-center border border-white/15 bg-white/5 text-neutral-300 transition-colors hover:border-white/30 hover:text-white"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
             </button>
             <div className="flex min-w-0 items-center gap-1.5 text-sm">
               <Link href="/dashboard" className="text-neutral-400 hover:text-white whitespace-nowrap">
@@ -247,21 +342,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-
-        {/* Quiet Sandbox Banner */}
-        {user.mode === 'sandbox' && (
-          <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 sm:px-6 py-2 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Local Sandbox Preview — changes save in your browser and will sync automatically when you connect live Supabase keys.
-            </span>
-            <Link
-              href="/dashboard/settings"
-              className="font-semibold underline underline-offset-4 hover:text-white"
-            >
-              Cloud setup guide
-            </Link>
-          </div>
-        )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
           {children}

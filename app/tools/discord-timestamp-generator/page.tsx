@@ -5,6 +5,7 @@ import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdBanner320x100, AdLeaderboard728x90, AdRectangle300x250, AdSkyscraper300x600 } from '@/components/ad-units';
 import { SITE_URL, generateBreadcrumbSchema, generateFAQSchema } from '@/lib/seo-config';
+import { buildSoftwareApplicationSchema } from '@/lib/json-ld';
 
 const PAGE_URL = `${SITE_URL}/tools/discord-timestamp-generator`;
 
@@ -99,6 +100,12 @@ export default function DiscordTimestampGeneratorPage() {
       { name: 'Discord Timestamp Generator', url: PAGE_URL },
     ]),
     generateFAQSchema(faqs),
+    buildSoftwareApplicationSchema({
+      name: 'TimePilot Discord Timestamp Generator',
+      description: 'Generate all 7 live Discord timestamp tags, bulk event series, live dark-mode previews, and saved server templates.',
+      url: PAGE_URL,
+      featureList: ['All 7 Discord timestamp formats', 'Bulk event series generator', 'Live Discord preview bubble', 'Quick time chips', 'Saved local templates'],
+    }),
   ];
 
   return (

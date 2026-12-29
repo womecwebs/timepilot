@@ -1,0 +1,130 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TimePilot Public Time & Scheduling API",
+    "version": "1.0.0",
+    "description": "Free CORS-enabled REST API powered by the IANA Time Zone Database for real-time clock lookup, timezone conversion, multi-city meeting overlap scoring, and Daylight Saving Time transitions.",
+    "contact": {
+      "name": "TimePilot",
+      "url": "https://timepilots.netlify.app/tools/time-api-playground"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://timepilots.netlify.app",
+      "description": "Production API"
+    }
+  ],
+  "paths": {
+    "/api/v1/time": {
+      "get": {
+        "summary": "Get current time for an IANA timezone",
+        "operationId": "getTime",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "default": "UTC" },
+            "description": "IANA timezone identifier (e.g. Asia/Tokyo, America/New_York)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current time payload with offset, Unix timestamp, abbreviation, and DST status"
+          },
+          "400": { "description": "Invalid timezone identifier" }
+        }
+      }
+    },
+    "/api/v1/convert": {
+      "get": {
+        "summary": "Convert an ISO-8601 or Unix instant between two timezones",
+        "operationId": "convertTime",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Source IANA timezone"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Target IANA timezone"
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "ISO-8601 timestamp or Unix epoch seconds"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Converted instant with source and target wall-clock times" },
+          "400": { "description": "Invalid timezone or timestamp parameter" }
+        }
+      }
+    },
+    "/api/v1/overlap": {
+      "get": {
+        "summary": "Score the best meeting overlap windows across 2–8 cities",
+        "operationId": "scoreOverlap",
+        "parameters": [
+          {
+            "name": "cities",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Comma-separated city slugs (e.g. london,new-york,mumbai)"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "duration",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 60 }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Top-ranked meeting overlap windows with fairness scores" },
+          "400": { "description": "Invalid city list or parameters" }
+        }
+      }
+    },
+    "/api/v1/dst": {
+      "get": {
+        "summary": "List Daylight Saving Time transitions for a timezone and year",
+        "operationId": "getDstTransitions",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "IANA timezone identifier (e.g. Europe/London)"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 2026 }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Spring-forward and fall-back transitions for the requested year" },
+          "400": { "description": "Invalid timezone or year" }
+        }
+      }
+    }
+  }
+}

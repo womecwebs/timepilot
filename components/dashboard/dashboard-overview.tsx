@@ -123,10 +123,10 @@ export function DashboardOverview() {
             <p className="text-xs text-neutral-300">
               {activeTeam ? activeTeam.name : 'Workspace Overview'}
               <span className="mx-2" aria-hidden="true">·</span>
-              {user?.mode === 'supabase' ? 'Cloud synced' : 'Local sandbox preview'}
+              Cloud synced
             </p>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white [text-wrap:balance]">
-              Welcome back{user?.name && user.name !== 'Local Sandbox' ? `, ${user.name}` : ''}.
+              Welcome back{user?.name ? `, ${user.name}` : ''}.
             </h1>
             <p className="text-sm text-neutral-300 leading-relaxed max-w-xl">
               Monitor live team timezones, post async handoff notes, keep meeting rotations fair, and jump straight into all 10 TimePilot tools.

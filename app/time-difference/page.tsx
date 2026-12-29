@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CitySearch } from '@/components/city-search';
 import { City, cities } from '@/lib/timezone-data';
@@ -13,11 +13,8 @@ import {
 } from '@/lib/timezone-utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Slider } from '@/components/ui/slider';
 import {
   Calculator,
-  Clock,
-  Globe,
   Briefcase,
   ArrowRight,
   ChevronRight,
@@ -25,23 +22,67 @@ import {
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
+import { RecentPairsStrip } from '@/components/recent-pairs-strip';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { recordRecentPair } from '@/lib/user-pins';
+import { canonicalUrl } from '@/lib/seo-config';
 
 export default function TimeDifferencePage() {
   const [city1, setCity1] = useState<City | null>(null);
   const [city2, setCity2] = useState<City | null>(null);
+  const [refYear, setRefYear] = useState(2026);
   const [result, setResult] = useState<{
     diff: number;
     overlap: ReturnType<typeof calculateWorkingHoursOverlap>;
   } | null>(null);
 
-  const handleCalculate = () => {
-    if (!city1 || !city2) return;
+  useEffect(() => {
+    const now = new Date();
+    setRefYear(now.getUTCFullYear());
+    const london = cities.find((c) => c.citySlug === 'london') || null;
+    const ny = cities.find((c) => c.citySlug === 'new-york') || null;
+    setCity1(london);
+    setCity2(ny);
+    if (london && ny) {
+      setResult({
+        diff: getTimeDifference(london, ny),
+        overlap: calculateWorkingHoursOverlap(london, ny),
+      });
+    }
+  }, []);
 
-    const diff = getTimeDifference(city1, city2);
-    const overlap = calculateWorkingHoursOverlap(city1, city2);
+  const handleCalculate = (c1 = city1, c2 = city2) => {
+    if (!c1 || !c2) return;
 
+    const diff = getTimeDifference(c1, c2);
+    const overlap = calculateWorkingHoursOverlap(c1, c2);
+
+    recordRecentPair(c1.citySlug, c2.citySlug);
     setResult({ diff, overlap });
   };
+
+  const monthlyGaps = useMemo(() => {
+    if (!city1 || !city2) return [];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months.map((label, idx) => {
+      const sample = new Date(Date.UTC(refYear, idx, 18, 12, 0, 0));
+      const diff = getTimezoneOffset(city2.timezone, sample) - getTimezoneOffset(city1.timezone, sample);
+      return { label, diff };
+    });
+  }, [city1, city2, refYear]);
+
+  const baseGap = monthlyGaps.length ? monthlyGaps[0].diff : 0;
+
+  const politeHours = useMemo(() => {
+    if (!city1 || !city2 || !result) return [];
+    const hours: number[] = [];
+    for (let h1 = 8; h1 <= 21; h1++) {
+      const h2 = ((h1 + result.diff) % 24 + 24) % 24;
+      if (h2 >= 8 && h2 <= 21) hours.push(h1);
+    }
+    return hours;
+  }, [city1, city2, result]);
 
   const quickComparison = city1 && city2 ? (
     `${city1.name} (${getUTCOffsetString(getTimezoneOffset(city1.timezone))}) and ${city2.name} (${getUTCOffsetString(getTimezoneOffset(city2.timezone))})`
@@ -49,6 +90,17 @@ export default function TimeDifferencePage() {
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Time Difference Calculator"
+        description="Calculate exact time difference, 12-month DST gap variation, polite calling windows, and working-hours overlap between any two cities."
+        url={canonicalUrl('/time-difference')}
+        featureList={[
+          'Exact IANA hour difference',
+          '12-month DST offset shift strip',
+          'Polite calling window indicator',
+          'Business hours overlap finder',
+        ]}
+      />
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <Calculator className="h-10 w-10 text-foreground mx-auto mb-3" />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
@@ -106,10 +158,20 @@ export default function TimeDifferencePage() {
 
       {/* Input Card */}
       <Card className="max-w-3xl mx-auto mb-12">
-        <CardHeader>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle>Compare Two Cities</CardTitle>
+          <SaveToDashboardLink href="/dashboard/difference" label="Save to Dashboard" />
         </CardHeader>
         <CardContent className="space-y-6">
+          <RecentPairsStrip
+            onSelect={(fromSlug, toSlug) => {
+              const c1 = cities.find((c) => c.citySlug === fromSlug) || null;
+              const c2 = cities.find((c) => c.citySlug === toSlug) || null;
+              setCity1(c1);
+              setCity2(c2);
+              if (c1 && c2) handleCalculate(c1, c2);
+            }}
+          />
           {/* City 1 */}
           <div className="space-y-2">
             <label className="text-sm font-medium">First City</label>
@@ -144,7 +206,7 @@ export default function TimeDifferencePage() {
 
           {/* Calculate Button */}
           <Button
-            onClick={handleCalculate}
+            onClick={() => handleCalculate()}
             disabled={!city1 || !city2}
             className="w-full"
           >
@@ -287,6 +349,60 @@ export default function TimeDifferencePage() {
                     These cities&apos; business hours don&apos;t overlap without adjusting schedules.
                   </div>
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 12-Month DST Gap Variation Strip */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">12-Month Time Gap ({refYear})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                {monthlyGaps.map((m) => {
+                  const shifted = Math.abs(m.diff - baseGap) > 0.01;
+                  return (
+                    <div
+                      key={m.label}
+                      className={`border p-2 text-center ${
+                        shifted
+                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                          : 'border-border bg-muted/30 text-foreground'
+                      }`}
+                    >
+                      <div className="text-[10px] uppercase text-muted-foreground">{m.label}</div>
+                      <div className="font-mono text-xs font-bold">
+                        {m.diff > 0 ? `+${m.diff}` : m.diff}h
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Sampled on the 18th of each month. Highlighted months reflect seasonal DST mismatches (e.g. 4h vs 5h).
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Polite Call Window Strip */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Polite Calling Window (08:00–21:00 Both Cities)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {politeHours.length > 0 ? (
+                <p className="text-sm text-foreground">
+                  Best polite range in <strong>{city1.name}</strong>:{' '}
+                  <span className="font-mono">
+                    {String(politeHours[0]).padStart(2, '0')}:00–{String(politeHours[politeHours.length - 1] + 1).padStart(2, '0')}:00
+                  </span>{' '}
+                  ({politeHours.length} awake hours overlapping).
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No shared 08:00–21:00 window — consider async voice notes or scheduling a brief edge-hour check-in.
+                </p>
               )}
             </CardContent>
           </Card>

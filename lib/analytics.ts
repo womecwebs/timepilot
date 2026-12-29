@@ -20,7 +20,7 @@ export function trackToolAction(tool: string, action: string, detail?: string) {
   });
 }
 
-export function trackDashboardEvent(action: string, mode: 'supabase' | 'sandbox') {
+export function trackDashboardEvent(action: string, mode: 'account' | 'supabase' = 'account') {
   trackEvent('dashboard_event', {
     action,
     mode,

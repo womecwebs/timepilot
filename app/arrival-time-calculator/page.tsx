@@ -25,7 +25,11 @@ import {
   Share2,
   ChevronRight,
   Search,
+  Download,
+  ArrowLeftRight,
 } from 'lucide-react';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
 
 interface FlightLeg {
   id: number;
@@ -227,6 +231,7 @@ const POPULAR_ROUTES: Array<{
 export default function ArrivalTimeCalculatorPage() {
   const [departureDate, setDepartureDate] = useState<string>('2026-06-15');
   const [departureTime, setDepartureTime] = useState<string>('09:30');
+  const [calcMode, setCalcMode] = useState<'depart' | 'arrive'>('depart');
   const [legs, setLegs] = useState<FlightLeg[]>([
     { id: 1, fromCode: 'LHR', toCode: 'DXB', flightHours: 7, flightMinutes: 0, layoverMinutesAfter: 135 },
     { id: 2, fromCode: 'DXB', toCode: 'SYD', flightHours: 14, flightMinutes: 0, layoverMinutesAfter: 0 },
@@ -289,16 +294,25 @@ export default function ArrivalTimeCalculatorPage() {
   } | null>(() => {
     if (!hydrated || legs.length === 0) return null;
     const firstFrom = getAirportByCode(legs[0].fromCode);
-    if (!firstFrom) return null;
+    const lastTo = getAirportByCode(legs[legs.length - 1].toCode);
+    if (!firstFrom || !lastTo) return null;
 
     const [year, month, day] = departureDate.split('-').map(Number);
     const [hour, minute] = departureTime.split(':').map(Number);
     if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return null;
 
-    let cursorUtc = zonedDateTimeToUtc(
-      { year, month, day, hour, minute },
-      firstFrom.timezone
+    const plannedJourneyMin = legs.reduce(
+      (sum, l, i) => sum + l.flightHours * 60 + l.flightMinutes + (i < legs.length - 1 ? Math.max(0, l.layoverMinutesAfter) : 0),
+      0
     );
+
+    let cursorUtc =
+      calcMode === 'arrive'
+        ? new Date(
+            zonedDateTimeToUtc({ year, month, day, hour, minute }, lastTo.timezone).getTime() -
+              plannedJourneyMin * 60_000
+          )
+        : zonedDateTimeToUtc({ year, month, day, hour, minute }, firstFrom.timezone);
     const leg1Stamp = localCalendarStamp(cursorUtc, firstFrom.timezone);
 
     const out: ComputedLeg[] = [];
@@ -355,7 +369,7 @@ export default function ArrivalTimeCalculatorPage() {
       finalDayShift: out[out.length - 1].dayShiftFromLeg1,
       hasTightConnection,
     };
-  }, [hydrated, legs, departureDate, departureTime]);
+  }, [hydrated, legs, departureDate, departureTime, calcMode]);
 
   const updateLeg = (id: number, patch: Partial<FlightLeg>) => {
     setLegs((prev) => {
@@ -468,8 +482,72 @@ export default function ArrivalTimeCalculatorPage() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  const duplicateReturnTrip = () => {
+    setLegs((prev) => {
+      const reversed = prev.slice().reverse();
+      return reversed.map((leg, idx) => ({
+        id: Date.now() + idx,
+        fromCode: leg.toCode,
+        toCode: leg.fromCode,
+        flightHours: leg.flightHours,
+        flightMinutes: leg.flightMinutes,
+        layoverMinutesAfter: idx < reversed.length - 1 ? 120 : 0,
+      }));
+    });
+  };
+
+  const applyBufferPreset = (minutes: number) => {
+    setLegs((prev) =>
+      prev.map((leg, idx) =>
+        idx < prev.length - 1 ? { ...leg, layoverMinutesAfter: minutes } : leg
+      )
+    );
+  };
+
+  const downloadItineraryIcs = () => {
+    if (!computed) return;
+    const fmt = (d: Date) =>
+      d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//TimePilot//Flight Itinerary//EN',
+      ...computed.legs.flatMap((c, idx) => [
+        'BEGIN:VEVENT',
+        `UID:timepilot-leg-${idx + 1}-${Date.now()}@timepilots.netlify.app`,
+        `DTSTAMP:${fmt(new Date())}`,
+        `DTSTART:${fmt(c.depUtc)}`,
+        `DTEND:${fmt(c.arrUtc)}`,
+        `SUMMARY:Flight ${c.from.code} to ${c.to.code}`,
+        `DESCRIPTION:Leg ${idx + 1} (${c.from.city} to ${c.to.city}) · Duration ${formatDurationMinutes(c.legDurationMinutes)}`,
+        'END:VEVENT',
+      ]),
+      'END:VCALENDAR',
+    ];
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `timepilot-flight-${computed.legs[0].from.code}-${computed.legs[computed.legs.length - 1].to.code}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Flight Arrival & Layover Calculator"
+        description="Calculate multi-leg flight arrivals, reverse arrive-by departure times, International Date Line shifts, connection buffers, and .ics calendar itineraries."
+        url={canonicalUrl('/arrival-time-calculator')}
+        featureList={[
+          'Multi-leg IATA transit math with Date Line handling',
+          'Reverse arrive-by departure calculation',
+          '60/90/180m connection buffer presets',
+          'Return-leg duplication and .ics itinerary export',
+        ]}
+      />
       {/* Dark-First Hero Header */}
       <header className="relative w-full overflow-hidden border-b border-neutral-800 bg-neutral-950">
         <img
@@ -553,11 +631,52 @@ export default function ArrivalTimeCalculatorPage() {
         </CardHeader>
 
         <CardContent className="space-y-6">
-          {/* Leg 1 Departure Date & Time */}
+          {/* Mode + Buffer Presets + Reverse Return */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex border border-border bg-muted/40 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setCalcMode('depart')}
+                className={`px-3 py-1 font-medium transition-colors ${calcMode === 'depart' ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                Depart at X
+              </button>
+              <button
+                type="button"
+                onClick={() => setCalcMode('arrive')}
+                className={`px-3 py-1 font-medium transition-colors ${calcMode === 'arrive' ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                Arrive by X (Reverse)
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {legs.length > 1 && (
+                <div className="flex items-center gap-1 text-[11px]">
+                  <span className="text-muted-foreground mr-1">Buffer:</span>
+                  {[60, 90, 180].map((min) => (
+                    <button
+                      key={min}
+                      type="button"
+                      onClick={() => applyBufferPreset(min)}
+                      className="border border-border bg-muted/30 px-2 py-0.5 font-mono hover:border-foreground"
+                    >
+                      {min}m
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button variant="outline" size="sm" type="button" onClick={duplicateReturnTrip} className="h-7 text-xs">
+                <ArrowLeftRight className="mr-1.5 h-3 w-3" />
+                Flip Return
+              </Button>
+            </div>
+          </div>
+
+          {/* Leg 1 Departure or Final Arrival Date & Time */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-border">
             <div className="space-y-1.5">
               <label htmlFor="arr-dep-date" className="text-sm font-medium">
-                Leg 1 Departure Date (Local Airport)
+                {calcMode === 'arrive' ? 'Target Arrival Date (Final Airport)' : 'Leg 1 Departure Date (Local Airport)'}
               </label>
               <input
                 id="arr-dep-date"
@@ -569,7 +688,7 @@ export default function ArrivalTimeCalculatorPage() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="arr-dep-time" className="text-sm font-medium">
-                Leg 1 Departure Time (24-Hour Local)
+                {calcMode === 'arrive' ? 'Target Arrival Time (24-Hour Local)' : 'Leg 1 Departure Time (24-Hour Local)'}
               </label>
               <input
                 id="arr-dep-time"
@@ -717,6 +836,10 @@ export default function ArrivalTimeCalculatorPage() {
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={downloadItineraryIcs}>
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Export .ics
+              </Button>
               <Button variant="outline" size="sm" onClick={copyItinerary}>
                 {copiedKey === 'itinerary' ? (
                   <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />

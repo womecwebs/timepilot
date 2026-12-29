@@ -41,14 +41,22 @@ import { getCountryInfo } from '@/lib/country-info';
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
+import { RecentPairsStrip } from '@/components/recent-pairs-strip';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { recordRecentPair } from '@/lib/user-pins';
+import { parseOmniboxQuery, type ParsedOmniboxResult } from '@/lib/query-parser';
+import { canonicalUrl } from '@/lib/seo-config';
 
 export default function TimeConverterPage() {
   const [sourceCity, setSourceCity] = useState<City | null>(null);
   const [targetCity, setTargetCity] = useState<City | null>(null);
+  const [extraCitySlugs, setExtraCitySlugs] = useState<string[]>([]);
+  const [nlResult, setNlResult] = useState<ParsedOmniboxResult | null>(null);
   const [hours, setHours] = useState('12');
   const [minutes, setMinutes] = useState('00');
   const [period, setPeriod] = useState<'AM' | 'PM'>('AM');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState('2026-06-15');
   const [format24h, setFormat24h] = useState(false);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
   const [convertedTime, setConvertedTime] = useState<{
@@ -60,12 +68,51 @@ export default function TimeConverterPage() {
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    const from = cities.find(city => city.citySlug === query.get('from'));
-    const to = cities.find(city => city.citySlug === query.get('to'));
-    if (from) setSourceCity(from);
-    if (to) setTargetCity(to);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '')) setDate(query.get('date')!);
+    const fromParam = cities.find(city => city.citySlug === query.get('from'));
+    const toParam = cities.find(city => city.citySlug === query.get('to'));
+    const defaultFrom = fromParam || cities.find(city => city.citySlug === 'london') || null;
+    const defaultTo = toParam || cities.find(city => city.citySlug === 'new-york') || null;
+    setSourceCity(defaultFrom);
+    setTargetCity(defaultTo);
+    const dateParam = query.get('date');
+    setDate(/^\d{4}-\d{2}-\d{2}$/.test(dateParam || '') ? dateParam! : new Date().toISOString().slice(0, 10));
+    const qParam = query.get('q');
+    if (qParam) {
+      setNlResult(parseOmniboxQuery(qParam));
+    }
   }, []);
+
+  const applyQuickTime = (preset: 'now' | '+1h' | '+3h' | 'tmrw9') => {
+    const base = new Date();
+    if (preset === '+1h') base.setHours(base.getHours() + 1);
+    if (preset === '+3h') base.setHours(base.getHours() + 3);
+    if (preset === 'tmrw9') {
+      base.setDate(base.getDate() + 1);
+      setDate(base.toISOString().slice(0, 10));
+      setHours('9');
+      setMinutes('00');
+      setPeriod('AM');
+      return;
+    }
+    const tz = sourceCity?.timezone || 'UTC';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(base);
+    const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value || '00';
+    setDate(`${get('year')}-${get('month')}-${get('day')}`);
+    const h24 = parseInt(get('hour'), 10) % 24;
+    const rawMin = parseInt(get('minute'), 10);
+    const snappedMin = Math.floor(rawMin / 15) * 15;
+    setPeriod(h24 >= 12 ? 'PM' : 'AM');
+    setHours(String(h24 % 12 === 0 ? 12 : h24 % 12));
+    setMinutes(String(snappedMin).padStart(2, '0'));
+  };
 
   const handleConvert = () => {
     if (!sourceCity || !targetCity) return;
@@ -112,6 +159,7 @@ export default function TimeConverterPage() {
     });
     const query = new URLSearchParams({ from: sourceCity.citySlug, to: targetCity.citySlug, date });
     window.history.replaceState(null, '', `/time-converter?${query}`);
+    recordRecentPair(sourceCity.citySlug, targetCity.citySlug);
     trackEvent('converter_complete', { from: sourceCity.citySlug, to: targetCity.citySlug, date });
   };
 
@@ -137,6 +185,17 @@ export default function TimeConverterPage() {
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Time Zone Converter"
+        description="Date-aware IANA time zone converter with DST ambiguity detection, quick chips, recent pairs, and multi-city comparison."
+        url={canonicalUrl('/time-converter')}
+        featureList={[
+          'Date-aware IANA DST rules',
+          'Non-existent and ambiguous hour warnings',
+          'Quick time presets and recent city pairs',
+          'Multi-city inline comparison',
+        ]}
+      />
       {/* Header */}
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <Timer className="h-10 w-10 text-foreground mx-auto mb-3" />
@@ -253,10 +312,25 @@ export default function TimeConverterPage() {
 
       {/* Converter Card */}
       <Card className="max-w-3xl mx-auto mb-12">
-        <CardHeader>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <CardTitle>Convert Time</CardTitle>
+          <SaveToDashboardLink href="/dashboard/converter" label="Save to Dashboard" />
         </CardHeader>
         <CardContent className="space-y-6">
+          {nlResult && (
+            <div className="border border-border bg-muted/40 px-3.5 py-2.5 text-xs">
+              <div className="font-semibold text-foreground">{nlResult.headline}</div>
+              <div className="text-muted-foreground">{nlResult.subtext}</div>
+            </div>
+          )}
+          <RecentPairsStrip
+            onSelect={(fromSlug, toSlug) => {
+              const from = cities.find((c) => c.citySlug === fromSlug) || null;
+              const to = cities.find((c) => c.citySlug === toSlug) || null;
+              if (from) setSourceCity(from);
+              if (to) setTargetCity(to);
+            }}
+          />
           {/* Source City */}
           <div className="space-y-2">
             <label className="text-sm font-medium">From City</label>
@@ -307,7 +381,26 @@ export default function TimeConverterPage() {
 
           {/* Time Input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="conversion-date">Date and time in the source city</label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-sm font-medium" htmlFor="conversion-date">Date and time in the source city</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'now', label: 'Now' },
+                  { id: '+1h', label: '+1h' },
+                  { id: '+3h', label: '+3h' },
+                  { id: 'tmrw9', label: 'Tomorrow 9am' },
+                ].map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => applyQuickTime(chip.id as 'now' | '+1h' | '+3h' | 'tmrw9')}
+                    className="border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-foreground hover:text-foreground transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input id="conversion-date" type="date" value={date} onChange={event => setDate(event.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
             <div className="flex gap-2 flex-wrap">
               <Select value={hours} onValueChange={setHours}>
@@ -419,6 +512,66 @@ export default function TimeConverterPage() {
                 <Button variant="outline" onClick={() => setFormat24h(value => !value)}>{format24h ? 'Use 12-hour time' : 'Use 24-hour time'}</Button>
                 <Button variant="outline" onClick={copyResult}>Copy result</Button>
                 <Button variant="outline" onClick={shareResult}>Share conversion</Button>
+              </div>
+              <div className="mt-6 border-t border-border pt-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">Compare extra cities at this exact instant</span>
+                  {extraCitySlugs.length < 2 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const slug = e.target.value;
+                        if (slug && !extraCitySlugs.includes(slug)) {
+                          setExtraCitySlugs((prev) => [...prev, slug].slice(0, 2));
+                        }
+                      }}
+                      className="h-8 border border-border bg-background px-2 text-xs text-foreground"
+                    >
+                      <option value="">+ Add {extraCitySlugs.length === 0 ? '3rd' : '4th'} city...</option>
+                      {cities
+                        .filter(
+                          (c) =>
+                            c.citySlug !== sourceCity.citySlug &&
+                            c.citySlug !== targetCity.citySlug &&
+                            !extraCitySlugs.includes(c.citySlug)
+                        )
+                        .map((c) => (
+                          <option key={c.citySlug} value={c.citySlug}>
+                            {c.name}, {c.country}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </div>
+                {extraCitySlugs.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {extraCitySlugs.map((slug) => {
+                      const extra = cities.find((c) => c.citySlug === slug);
+                      if (!extra) return null;
+                      return (
+                        <div key={slug} className="flex items-center justify-between border border-border bg-muted/30 px-3 py-2 text-xs">
+                          <div>
+                            <div className="font-semibold text-foreground">{extra.name}</div>
+                            <div className="text-muted-foreground">{getTimezoneAbbreviation(extra.timezone)}</div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-sm font-bold text-foreground">
+                              {formatShortTime(convertedTime.sourceTime, extra.timezone, format24h)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setExtraCitySlugs((prev) => prev.filter((item) => item !== slug))}
+                              className="text-muted-foreground hover:text-foreground"
+                              aria-label={`Remove ${extra.name}`}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

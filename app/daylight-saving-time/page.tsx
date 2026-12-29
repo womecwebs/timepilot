@@ -14,6 +14,9 @@ import {
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
+import { DstCountdownStrip } from '@/components/tool-upgrades/dst-countdown-strip';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
 
 export const metadata: Metadata = {
   title: 'Daylight Saving Time Checker',
@@ -73,6 +76,17 @@ const noDSTCountries = [
 export default function DaylightSavingTimePage() {
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Daylight Saving Time Checker"
+        description="Track global DST start and end dates, live countdowns to the next 4 clock changes, and countries that never change clocks."
+        url={canonicalUrl('/daylight-saving-time')}
+        featureList={[
+          'Live countdown to next 4 global clock changes',
+          'Multi-year 2026–2028 DST lookup',
+          'Country DST status filter',
+          'Link to interactive DST Mismatch Radar',
+        ]}
+      />
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <SunDim className="h-10 w-10 text-foreground mx-auto mb-3" />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
@@ -123,6 +137,9 @@ export default function DaylightSavingTimePage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="daylight-saving-time" />}
       >
+      <div className="max-w-4xl mx-auto">
+        <DstCountdownStrip />
+      </div>
 
       <div className="max-w-4xl mx-auto mb-10 rounded-lg border border-amber-500/30 bg-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CloudSun } from 'lucide-react';
 import { CitySearch } from '@/components/city-search';
 import { WeatherCard } from '@/components/weather-card';
@@ -12,18 +12,72 @@ import {
   AdSkyscraper300x600,
 } from '@/components/ad-units';
 import { City, cities } from '@/lib/timezone-data';
+import { getSunriseSunset } from '@/lib/timezone-utils';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
+
+function parseClockMinutes(clock: string): number | null {
+  const m = clock.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (m[3]) {
+    const isPm = m[3].toUpperCase() === 'PM';
+    if (isPm && h !== 12) h += 12;
+    if (!isPm && h === 12) h = 0;
+  }
+  return h * 60 + min;
+}
 
 export default function WeatherPage() {
   const [city, setCity] = useState<City>(cities[0]);
+  const [compareCity, setCompareCity] = useState<City | null>(null);
+  const [todayDate, setTodayDate] = useState<Date | null>(null);
 
   useEffect(() => {
-    const slug = new URLSearchParams(window.location.search).get('city');
-    const selected = cities.find((item) => item.citySlug === slug);
+    setTodayDate(new Date());
+    const params = new URLSearchParams(window.location.search);
+    const selected = cities.find((item) => item.citySlug === params.get('city'));
     if (selected) setCity(selected);
+    const second = cities.find((item) => item.citySlug === params.get('compare'));
+    if (second) setCompareCity(second);
   }, []);
+
+  const daylightDelta = useMemo(() => {
+    if (!todayDate) return null;
+    const sunA = getSunriseSunset(city.latitude, city.longitude, todayDate, city.timezone);
+    const srA = parseClockMinutes(sunA.sunrise);
+    const ssA = parseClockMinutes(sunA.sunset);
+    const durA = srA !== null && ssA !== null ? (ssA - srA + 1440) % 1440 : null;
+    if (!compareCity) return { primary: durA, compare: null, diff: null };
+    const sunB = getSunriseSunset(compareCity.latitude, compareCity.longitude, todayDate, compareCity.timezone);
+    const srB = parseClockMinutes(sunB.sunrise);
+    const ssB = parseClockMinutes(sunB.sunset);
+    const durB = srB !== null && ssB !== null ? (ssB - srB + 1440) % 1440 : null;
+    return {
+      primary: durA,
+      compare: durB,
+      diff: durA !== null && durB !== null ? durA - durB : null,
+    };
+  }, [city, compareCity, todayDate]);
+
+  const fmtDur = (mins: number | null) =>
+    mins === null ? '--' : `${Math.floor(mins / 60)}h ${Math.round(mins % 60)}m`;
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot World Weather & Daylight Compare"
+        description="Compare live coordinate-based weather forecasts, 7-day outlooks, local times, and daylight duration deltas side-by-side."
+        url={canonicalUrl('/weather')}
+        featureList={[
+          '7-day local weather forecast',
+          'Side-by-side 2-city weather comparison',
+          'Daylight duration comparison',
+          'Synchronized local timezone context',
+        ]}
+      />
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <CloudSun className="h-10 w-10 text-foreground mx-auto mb-3" />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
@@ -51,21 +105,69 @@ export default function WeatherPage() {
         relatedTools={<DarkRelatedToolsGrid currentSlug="weather" />}
       >
         <div className="space-y-5">
-          <div className="max-w-xl">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-center">
             <CitySearch
-              placeholder="Choose a city..."
+              placeholder="Primary city..."
               redirectOnClick={false}
               onSelect={setCity}
             />
+            <div className="flex items-center gap-2">
+              <CitySearch
+                placeholder="Compare 2nd city (optional)..."
+                redirectOnClick={false}
+                onSelect={setCompareCity}
+                className="flex-1"
+              />
+              {compareCity && (
+                <button
+                  type="button"
+                  onClick={() => setCompareCity(null)}
+                  className="border border-border px-2.5 h-10 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <SaveToDashboardLink href="/dashboard/weather" label="Save" />
           </div>
-          <WeatherCard
-            city={city.name}
-            citySlug={city.citySlug}
-            latitude={city.latitude}
-            longitude={city.longitude}
-            timezone={city.timezone}
-            detailed
-          />
+
+          {daylightDelta && daylightDelta.primary !== null && (
+            <div className="border border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Daylight today — <strong className="text-foreground">{city.name}:</strong> {fmtDur(daylightDelta.primary)}
+                {compareCity && daylightDelta.compare !== null && (
+                  <>
+                    {' '}· <strong className="text-foreground">{compareCity.name}:</strong> {fmtDur(daylightDelta.compare)}
+                  </>
+                )}
+              </span>
+              {compareCity && daylightDelta.diff !== null && (
+                <span className="font-mono text-foreground">
+                  {city.name} has {fmtDur(Math.abs(daylightDelta.diff))} {daylightDelta.diff >= 0 ? 'more' : 'less'} daylight
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className={compareCity ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : ''}>
+            <WeatherCard
+              city={city.name}
+              citySlug={city.citySlug}
+              latitude={city.latitude}
+              longitude={city.longitude}
+              timezone={city.timezone}
+              detailed={!compareCity}
+            />
+            {compareCity && (
+              <WeatherCard
+                city={compareCity.name}
+                citySlug={compareCity.citySlug}
+                latitude={compareCity.latitude}
+                longitude={compareCity.longitude}
+                timezone={compareCity.timezone}
+              />
+            )}
+          </div>
         </div>
       </FocusToolShell>
     </main>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Bookmark, Check, Copy, Share2, X } from 'lucide-react';
+import { Bookmark, Check, Copy, Download, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cities, type City } from '@/lib/timezone-data';
 import { getTimezoneOffset, getUTCOffsetString, zonedDateTimeToUtc } from '@/lib/timezone-utils';
@@ -17,8 +17,42 @@ import { getCityDayDelta } from '@/lib/scheduling-engine';
 import { localStorageAdapter } from '@/lib/storage/local-adapter';
 import type { ClockFormat } from '@/lib/storage/types';
 import { CitySearch } from '@/components/city-search';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SITE_URL } from '@/lib/seo-config';
 import { trackEvent } from '@/lib/analytics';
+
+type AudiencePresetKey = 'global' | 'americas' | 'eu' | 'apac' | 'producthunt';
+
+const AUDIENCE_PRESETS: Record<
+  AudiencePresetKey,
+  { label: string; slugs: string[]; weights: Record<string, number> }
+> = {
+  global: {
+    label: 'Global English',
+    slugs: ['new-york', 'los-angeles', 'london', 'berlin', 'sydney', 'toronto', 'dubai', 'singapore'],
+    weights: { 'new-york': 24, 'los-angeles': 18, london: 20, berlin: 10, sydney: 10, toronto: 8, dubai: 5, singapore: 5 },
+  },
+  americas: {
+    label: 'Americas-Heavy',
+    slugs: ['new-york', 'los-angeles', 'chicago', 'toronto', 'sao-paulo', 'mexico-city', 'london'],
+    weights: { 'new-york': 28, 'los-angeles': 24, chicago: 14, toronto: 12, 'sao-paulo': 10, 'mexico-city': 7, london: 5 },
+  },
+  eu: {
+    label: 'EU-Heavy',
+    slugs: ['london', 'paris', 'berlin', 'amsterdam', 'madrid', 'new-york', 'dubai'],
+    weights: { london: 24, paris: 18, berlin: 20, amsterdam: 12, madrid: 10, 'new-york': 10, dubai: 6 },
+  },
+  apac: {
+    label: 'APAC / Anime',
+    slugs: ['tokyo', 'seoul', 'manila', 'singapore', 'sydney', 'mumbai', 'los-angeles', 'london'],
+    weights: { tokyo: 25, seoul: 14, manila: 14, singapore: 14, sydney: 11, mumbai: 10, 'los-angeles': 7, london: 5 },
+  },
+  producthunt: {
+    label: 'Product Hunt (00:01 PT)',
+    slugs: ['los-angeles', 'new-york', 'london', 'berlin', 'bengaluru', 'tokyo', 'sydney'],
+    weights: { 'los-angeles': 30, 'new-york': 22, london: 16, berlin: 10, bengaluru: 10, tokyo: 6, sydney: 6 },
+  },
+};
 
 function getZoneDateTimeInputs(unixSeconds: number, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -45,10 +79,12 @@ export function CreatorDropClient() {
   const [dateStr, setDateStr] = useState('2026-12-30');
   const [timeStr, setTimeStr] = useState('14:00');
   const [audienceSlugs, setAudienceSlugs] = useState<string[]>([...TOP_AUDIENCE_CITY_SLUGS]);
+  const [preset, setPreset] = useState<AudiencePresetKey>('global');
   const [clockFormat, setClockFormat] = useState<ClockFormat>('12h');
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [origin, setOrigin] = useState<string>(SITE_URL);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyTab, setCopyTab] = useState<'youtube' | 'pinned' | 'discord' | 'social' | 'embed'>('youtube');
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -146,6 +182,31 @@ export function CreatorDropClient() {
     });
   }, [audienceCities, eventInstant, hostCity, clockFormat]);
 
+  // Audience Reach Score (0-100) weighted by selected preset
+  const reachScore = useMemo(() => {
+    const weights = AUDIENCE_PRESETS[preset].weights;
+    let totalW = 0;
+    let earned = 0;
+    audienceRows.forEach((row) => {
+      const w = weights[row.city.citySlug] ?? 6;
+      totalW += w;
+      const mult = row.band === 'Prime' ? 1.0 : row.band === 'Daytime' ? 0.68 : 0.18;
+      earned += w * mult;
+    });
+    if (totalW === 0) return 50;
+    return Math.round((earned / totalW) * 100);
+  }, [audienceRows, preset]);
+
+  const applyPreset = (key: AudiencePresetKey) => {
+    setPreset(key);
+    setAudienceSlugs(AUDIENCE_PRESETS[key].slugs.slice());
+    if (key === 'producthunt') {
+      setHostCitySlug('los-angeles');
+      setTimeStr('00:01');
+      toast.success('Configured for Product Hunt 00:01 PT launch');
+    }
+  };
+
   const shareUrl = useMemo(() => {
     const params = new URLSearchParams({
       title: title.trim() || 'Global Premiere Live',
@@ -162,7 +223,10 @@ export function CreatorDropClient() {
   const copyBlocks = useMemo(() => {
     const shortLines = audienceRows
       .slice(0, 8)
-      .map((r) => `${r.city.name}: ${r.timeLabel}${r.dayDelta === 1 ? ' (+1d)' : r.dayDelta === -1 ? ' (-1d)' : ''}`);
+      .map(
+        (r) =>
+          `${r.city.name}: ${r.timeLabel}${r.dayDelta === 1 ? ' (+1d)' : r.dayDelta === -1 ? ' (-1d)' : ''}`
+      );
 
     return {
       youtube: [
@@ -172,6 +236,11 @@ export function CreatorDropClient() {
         ...shortLines,
         '',
         `Live countdown in your timezone: ${shareUrl}`,
+      ].join('\n'),
+      pinned: [
+        `Don't miss "${title.trim() || 'Global Premiere'}"!`,
+        `Check your exact local time & countdown here: ${shareUrl}`,
+        shortLines.slice(0, 5).join(' | '),
       ].join('\n'),
       discord: [
         `**${title.trim() || 'Global Premiere'}** (${platformLabel})`,
@@ -183,8 +252,9 @@ export function CreatorDropClient() {
         shortLines.slice(0, 4).join(' · '),
         `Check your local time: ${shareUrl}`,
       ].join('\n'),
+      embed: `<iframe src="${origin}/widgets?theme=dark&city=${encodeURIComponent(hostCity.citySlug)}&mode=compact" width="100%" height="120" style="border:1px solid #262626;border-radius:8px;overflow:hidden;" loading="lazy" title="${(title || 'Global Premiere').replace(/"/g, '')} Countdown"></iframe>`,
     };
-  }, [title, platformLabel, audienceRows, eventUnix, shareUrl]);
+  }, [title, platformLabel, audienceRows, eventUnix, shareUrl, origin, hostCity.citySlug]);
 
   const copyText = async (text: string, key: string, label: string) => {
     try {
@@ -196,6 +266,91 @@ export function CreatorDropClient() {
     } catch {
       toast.error('Clipboard access was blocked.');
     }
+  };
+
+  // Client-side 1200x675 monochrome PNG Launch Card export
+  const downloadPngCard = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 675;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, 0, 1200, 675);
+
+    // Subtle hairline grid frame
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 36, 1128, 603);
+
+    // Header label
+    ctx.fillStyle = '#a3a3a3';
+    ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(`${platformLabel.toUpperCase()}  ·  REACH SCORE ${reachScore}/100`, 76, 102);
+
+    // Title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 54px system-ui, -apple-system, sans-serif';
+    const safeTitle = (title.trim() || 'Global Premiere Live').slice(0, 40);
+    ctx.fillText(safeTitle, 76, 178);
+
+    // Subtitle date
+    ctx.fillStyle = '#d4d4d4';
+    ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText(
+      `UTC: ${eventInstant.toISOString().slice(0, 16).replace('T', ' ')}  |  Host: ${hostCity.name}`,
+      76,
+      228
+    );
+
+    // Divider
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(76, 268);
+    ctx.lineTo(1124, 268);
+    ctx.stroke();
+
+    // Top 6 Audience Times (3x2 grid)
+    const top6 = audienceRows.slice(0, 6);
+    top6.forEach((row, idx) => {
+      const col = idx % 3;
+      const r = Math.floor(idx / 3);
+      const x = 76 + col * 356;
+      const y = 330 + r * 128;
+
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(x, y, 332, 104);
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.strokeRect(x, y, 332, 104);
+
+      ctx.fillStyle = '#a3a3a3';
+      ctx.font = '500 18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${row.city.name.toUpperCase()} (${row.band})`, x + 22, y + 36);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const label = `${row.timeLabel}${row.dayDelta === 1 ? ' +1d' : row.dayDelta === -1 ? ' -1d' : ''}`;
+      ctx.fillText(label, x + 22, y + 76);
+    });
+
+    // Subtle footer wordmark
+    ctx.fillStyle = '#737373';
+    ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText('timepilots.netlify.app', 76, 610);
+    ctx.fillStyle = '#e5e5e5';
+    ctx.textAlign = 'right';
+    ctx.fillText('TimePilot', 1124, 610);
+
+    const link = document.createElement('a');
+    link.download = `timepilot-drop-${dateStr}.png`;
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast.success('Downloaded 1200×675 PNG Launch Card');
   };
 
   const handleSaveLocal = () => {
@@ -219,19 +374,30 @@ export function CreatorDropClient() {
     setAudienceSlugs((prev) => (prev.length > 2 ? prev.filter((item) => item !== slug) : prev));
   };
 
+  const scoreTone =
+    reachScore >= 75
+      ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10'
+      : reachScore >= 50
+        ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
+        : 'text-neutral-300 border-white/20 bg-white/5';
+
   return (
     <div className="space-y-6">
-      {/* Live Countdown Display */}
+      {/* Live Countdown Display + Audience Reach Score */}
       <section className="rounded-xl border border-border bg-neutral-950 p-6 sm:p-8 text-white">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-neutral-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
           <span>{platformLabel}</span>
-          <span className="font-mono tabular-nums">
-            Host: {hostCity.name} · {eventInstant.toISOString().slice(0, 16).replace('T', ' ')} UTC
+          <span className={`border px-2.5 py-1 font-mono font-semibold ${scoreTone}`}>
+            Reach Score: {reachScore}/100
           </span>
         </div>
         <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
           {title.trim() || 'Global Premiere Live'}
         </h2>
+        <p className="mt-1 font-mono text-xs tabular-nums text-neutral-400">
+          Host: {hostCity.name} · {eventInstant.toISOString().slice(0, 16).replace('T', ' ')} UTC
+        </p>
+
         <div className="mt-6 grid grid-cols-4 gap-3 sm:gap-5 max-w-xl">
           {[
             { value: countdown.days, label: 'Days' },
@@ -250,6 +416,26 @@ export function CreatorDropClient() {
             </div>
           ))}
         </div>
+
+        {/* Audience Presets */}
+        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+          <span className="text-[11px] uppercase tracking-wider text-neutral-500">Audience preset:</span>
+          {(Object.keys(AUDIENCE_PRESETS) as AudiencePresetKey[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => applyPreset(key)}
+              className={`border px-2.5 py-1 text-xs transition-colors ${
+                preset === key
+                  ? 'border-white bg-white text-neutral-950 font-semibold'
+                  : 'border-white/20 text-neutral-300 hover:border-white/50 hover:text-white'
+              }`}
+            >
+              {AUDIENCE_PRESETS[key].label}
+            </button>
+          ))}
+        </div>
+
         {countdown.isPast && (
           <p className="mt-4 text-xs text-amber-400">
             This scheduled time has already passed. Pick a future date above for a live countdown.
@@ -364,6 +550,14 @@ export function CreatorDropClient() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={downloadPngCard}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              PNG Card (1200×675)
+            </button>
+            <button
+              type="button"
               onClick={handleSaveLocal}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-accent"
             >
@@ -382,11 +576,12 @@ export function CreatorDropClient() {
               )}
               Copy countdown URL
             </button>
+            <SaveToDashboardLink href="/dashboard/drops" />
           </div>
         </div>
       </section>
 
-      {/* Top 10 Global Audience Markets Table */}
+      {/* Global Audience Markets Table */}
       <section className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="border-b border-border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -406,7 +601,7 @@ export function CreatorDropClient() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto tp-scrollbar">
           <table className="w-full min-w-[540px] border-collapse text-left text-sm tabular-nums">
             <thead className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
@@ -423,8 +618,8 @@ export function CreatorDropClient() {
                   row.band === 'Prime'
                     ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                     : row.band === 'Daytime'
-                    ? 'text-amber-700 dark:text-amber-400 font-medium'
-                    : 'text-muted-foreground';
+                      ? 'text-amber-700 dark:text-amber-400 font-medium'
+                      : 'text-muted-foreground';
 
                 return (
                   <tr key={row.city.citySlug} className="hover:bg-muted/30 transition-colors">
@@ -459,37 +654,55 @@ export function CreatorDropClient() {
         </div>
       </section>
 
-      {/* Platform Copy Blocks */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { key: 'youtube', label: 'YouTube / Description', text: copyBlocks.youtube },
-          { key: 'discord', label: 'Discord Announcement', text: copyBlocks.discord },
-          { key: 'social', label: 'X / IG / TikTok Caption', text: copyBlocks.social },
-        ].map((block) => (
-          <div key={block.key} className="flex flex-col rounded-xl border border-border bg-card p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">{block.label}</h3>
-            <pre className="flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground">
-              {block.text}
-            </pre>
-            <button
-              type="button"
-              onClick={() => copyText(block.text, block.key, block.label)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-foreground hover:text-background"
-            >
-              {copiedKey === block.key ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copy text
-                </>
-              )}
-            </button>
+      {/* Platform Copy Blocks (incl. YouTube Pinned Comment + Embed Countdown Snippet) */}
+      <section className="rounded-xl border border-border bg-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['youtube', 'YouTube Description'],
+                ['pinned', 'Pinned Comment'],
+                ['discord', 'Discord'],
+                ['social', 'X / TikTok'],
+                ['embed', 'Embed HTML'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setCopyTab(key)}
+                className={`border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  copyTab === key
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        ))}
+          <button
+            type="button"
+            onClick={() => copyText(copyBlocks[copyTab], copyTab, `${copyTab} snippet`)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3.5 py-1.5 text-xs font-semibold text-background hover:bg-foreground/90"
+          >
+            {copiedKey === copyTab ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                Copy snippet
+              </>
+            )}
+          </button>
+        </div>
+
+        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground tp-scrollbar">
+          {copyBlocks[copyTab]}
+        </pre>
       </section>
     </div>
   );

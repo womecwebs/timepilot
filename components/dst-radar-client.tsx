@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { cities } from '@/lib/timezone-data';
+import { getTimezoneOffset, zonedDateTimeToUtc } from '@/lib/timezone-utils';
 import {
   buildAnnualMismatchWindows,
   buildDstReminderIcs,
   findZoneTransitionsForYear,
-  sampleCorridorTimesAcrossYear,
 } from '@/lib/dst-radar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertTriangle, Calendar, Clock, Download, Globe, Radio } from 'lucide-react';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { AlertTriangle, Calendar, Check, Clock, Copy, Download, Globe, Radio } from 'lucide-react';
+import { toast } from 'sonner';
 
 const MONITORED_ZONES = [
   { id: 'us', label: 'US East (New York)', timezone: 'America/New_York' },
@@ -21,6 +23,13 @@ const MONITORED_ZONES = [
 ];
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = [
+  { value: 1, label: 'Monday' },
+  { value: 2, label: 'Tuesday' },
+  { value: 3, label: 'Wednesday' },
+  { value: 4, label: 'Thursday' },
+  { value: 5, label: 'Friday' },
+];
 
 function dayOfYearRatio(dateIso: string, year: number): number {
   const start = Date.UTC(year, 0, 1);
@@ -29,8 +38,8 @@ function dayOfYearRatio(dateIso: string, year: number): number {
   return Math.max(0, Math.min(100, ((target - start) / daysInYear) * 100));
 }
 
-function downloadTextFile(filename: string, contents: string) {
-  const blob = new Blob([contents], { type: 'text/calendar;charset=utf-8' });
+function downloadBlob(filename: string, contents: string, mime = 'text/calendar;charset=utf-8') {
+  const blob = new Blob([contents], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -41,13 +50,49 @@ function downloadTextFile(filename: string, contents: string) {
   URL.revokeObjectURL(url);
 }
 
+function buildAnnualIcsFeed(year: number): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//TimePilot//DST Mismatch Radar//EN',
+    'CALSCALE:GREGORIAN',
+    `X-WR-CALNAME:TimePilot Global DST Transitions ${year}`,
+  ];
+  MONITORED_ZONES.forEach((z) => {
+    findZoneTransitionsForYear(z.timezone, year).forEach((t) => {
+      const dt = t.dateIso.replace(/-/g, '');
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:dst-${z.id}-${dt}@timepilots.netlify.app`,
+        `DTSTART;VALUE=DATE:${dt}`,
+        `SUMMARY:Clock Change: ${z.label} (${t.direction})`,
+        `DESCRIPTION:${z.label} (${z.timezone}) shifts from ${t.fromOffsetStr} to ${t.toOffsetStr}.`,
+        'END:VEVENT'
+      );
+    });
+  });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+function formatHourInZone(instant: Date, tz: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant);
+}
+
 export function DstRadarClient() {
   const [year, setYear] = useState<number>(2026);
   const [todayIso, setTodayIso] = useState<string>('2026-01-01');
   const [anchorId, setAnchorId] = useState<string>('new-york');
-  const [peerId, setPeerId] = useState<string>('london');
+  const [peerIds, setPeerIds] = useState<string[]>(['london', 'berlin', 'dubai']);
+  const [weekday, setWeekday] = useState<number>(1);
   const [meetingTime, setMeetingTime] = useState<string>('10:00');
   const [downloadedId, setDownloadedId] = useState<string | null>(null);
+  const [copiedAlert, setCopiedAlert] = useState(false);
 
   useEffect(() => {
     const now = new Date();
@@ -56,6 +101,23 @@ export function DstRadarClient() {
   }, []);
 
   const mismatchWindows = useMemo(() => buildAnnualMismatchWindows(year), [year]);
+
+  // Live Status Banner
+  const liveStatus = useMemo(() => {
+    const active = mismatchWindows.find((w) => todayIso >= w.startDate && todayIso <= w.endDate);
+    if (active) {
+      return { active: true, label: `ACTIVE MISMATCH THIS WEEK: ${active.corridor} (${active.startDate} → ${active.endDate})` };
+    }
+    const todayTs = Date.parse(`${todayIso}T00:00:00Z`);
+    const next = mismatchWindows
+      .filter((w) => Date.parse(`${w.startDate}T00:00:00Z`) > todayTs)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    if (next) {
+      const days = Math.ceil((Date.parse(`${next.startDate}T00:00:00Z`) - todayTs) / 86_400_000);
+      return { active: false, label: `Next mismatch begins in ${days} day${days === 1 ? '' : 's'} (${next.corridor})` };
+    }
+    return { active: false, label: `No remaining mismatch windows in ${year}` };
+  }, [mismatchWindows, todayIso, year]);
 
   const zoneCards = useMemo(() => {
     const todayTs = Date.parse(`${todayIso}T00:00:00Z`);
@@ -73,45 +135,175 @@ export function DstRadarClient() {
     () => cities.find((c) => c.id === anchorId) ?? cities[0],
     [anchorId]
   );
-  const peerCity = useMemo(
-    () => cities.find((c) => c.id === peerId) ?? cities[1],
-    [peerId]
+
+  const peerCities = useMemo(
+    () =>
+      peerIds
+        .map((id) => cities.find((c) => c.id === id))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c)),
+    [peerIds]
   );
 
-  const recurringSamples = useMemo(() => {
+  // Week-by-week Recurring Call Drift Simulator (selected weekday across all 52 weeks)
+  const weeklyDriftRows = useMemo(() => {
     const [hh, mm] = meetingTime.split(':').map((n) => parseInt(n, 10) || 0);
-    return sampleCorridorTimesAcrossYear(anchorCity, peerCity, hh, mm, year);
-  }, [anchorCity, peerCity, meetingTime, year]);
+    const jan1 = new Date(Date.UTC(year, 0, 1));
+    const firstDowOffset = (weekday - jan1.getUTCDay() + 7) % 7;
+    const baselineTimes = new Map<string, string>();
 
-  const distinctPeerTimes = new Set(recurringSamples.map((s) => s.otherLocal)).size;
+    const rows: Array<{
+      week: number;
+      dateIso: string;
+      localTimes: Record<string, string>;
+      driftedCities: string[];
+    }> = [];
+
+    for (let w = 0; w < 52; w++) {
+      const cur = new Date(Date.UTC(year, 0, 1 + firstDowOffset + w * 7));
+      if (cur.getUTCFullYear() !== year) break;
+      const instant = zonedDateTimeToUtc(
+        {
+          year: cur.getUTCFullYear(),
+          month: cur.getUTCMonth() + 1,
+          day: cur.getUTCDate(),
+          hour: hh,
+          minute: mm,
+        },
+        anchorCity.timezone
+      );
+      const localTimes: Record<string, string> = {};
+      const driftedCities: string[] = [];
+
+      peerCities.forEach((pc) => {
+        const formatted = formatHourInZone(instant, pc.timezone);
+        localTimes[pc.id] = formatted;
+        if (!baselineTimes.has(pc.id)) {
+          baselineTimes.set(pc.id, formatted);
+        } else if (baselineTimes.get(pc.id) !== formatted) {
+          driftedCities.push(pc.name);
+        }
+      });
+
+      rows.push({
+        week: w + 1,
+        dateIso: cur.toISOString().slice(0, 10),
+        localTimes,
+        driftedCities,
+      });
+    }
+    return rows;
+  }, [year, weekday, meetingTime, anchorCity, peerCities]);
+
+  const driftedWeeks = weeklyDriftRows.filter((r) => r.driftedCities.length > 0);
+  const displayedDriftWeeks = useMemo(() => {
+    // Show first baseline week plus all transition/drifted milestones (compact scannable view)
+    const picks: typeof weeklyDriftRows = [];
+    weeklyDriftRows.forEach((row, idx) => {
+      const prev = weeklyDriftRows[idx - 1];
+      const changed =
+        idx === 0 ||
+        !prev ||
+        peerCities.some((pc) => row.localTimes[pc.id] !== prev.localTimes[pc.id]);
+      if (changed) picks.push(row);
+    });
+    return picks;
+  }, [weeklyDriftRows, peerCities]);
+
+  const slackHeadsUp = useMemo(() => {
+    const first = displayedDriftWeeks[0];
+    const lines = [
+      `Heads-up: DST shifts will affect our recurring ${WEEKDAYS.find((d) => d.value === weekday)?.label || 'Monday'} ${meetingTime} ${anchorCity.name} call in ${year}.`,
+      driftedWeeks.length > 0
+        ? `${driftedWeeks.length} week(s) shift local times for: ${Array.from(new Set(driftedWeeks.flatMap((r) => r.driftedCities))).join(', ')}.`
+        : `No shift detected for selected cities in ${year}.`,
+      first
+        ? `Baseline (${first.dateIso}): ${peerCities.map((p) => `${p.name} ${first.localTimes[p.id]}`).join(' · ')}`
+        : '',
+      `Check exact schedule: https://timepilots.netlify.app/tools/dst-mismatch-radar`,
+    ].filter(Boolean);
+    return lines.join('\n');
+  }, [weekday, meetingTime, anchorCity.name, year, driftedWeeks, displayedDriftWeeks, peerCities]);
+
+  const handleCopyAlert = async () => {
+    try {
+      await navigator.clipboard.writeText(slackHeadsUp);
+      setCopiedAlert(true);
+      toast.success('Copied Slack / Email DST heads-up alert');
+      setTimeout(() => setCopiedAlert(false), 1800);
+    } catch {
+      toast.error('Clipboard access was blocked.');
+    }
+  };
 
   const handleDownloadReminder = (id: string, title: string, dateIso: string, description: string) => {
     const ics = buildDstReminderIcs(title, dateIso, description);
-    downloadTextFile(`timepilot-dst-reminder-${dateIso}.ics`, ics);
+    downloadBlob(`timepilot-dst-reminder-${dateIso}.ics`, ics);
     setDownloadedId(id);
     setTimeout(() => setDownloadedId(null), 2500);
   };
 
+  const handleDownloadAnnualFeed = () => {
+    downloadBlob(`timepilot-global-dst-${year}.ics`, buildAnnualIcsFeed(year));
+    toast.success(`Downloaded ${year} Global DST .ics feed`);
+  };
+
+  // Exportable 2027-2028 journalist / HR mismatch dataset (CSV & JSON)
+  const buildDatasetRows = () => {
+    const years = [2027, 2028];
+    return years.flatMap((y) =>
+      buildAnnualMismatchWindows(y).map((w) => ({
+        year: y,
+        corridor: w.corridor,
+        start_date: w.startDate,
+        end_date: w.endDate,
+        summary: w.summary,
+        ny_offset_jan: getTimezoneOffset('America/New_York', new Date(`${y}-01-15T12:00:00Z`)),
+        lon_offset_jan: getTimezoneOffset('Europe/London', new Date(`${y}-01-15T12:00:00Z`)),
+      }))
+    );
+  };
+
+  const downloadDatasetCsv = () => {
+    const rows = buildDatasetRows();
+    const header = 'year,corridor,start_date,end_date,summary';
+    const body = rows.map(
+      (r) => `${r.year},"${r.corridor}",${r.start_date},${r.end_date},"${r.summary.replace(/"/g, '""')}"`
+    );
+    downloadBlob('timepilot-dst-mismatch-2027-2028.csv', [header, ...body].join('\n'), 'text/csv;charset=utf-8');
+    toast.success('Downloaded 2027–2028 DST mismatch CSV dataset');
+  };
+
+  const downloadDatasetJson = () => {
+    const rows = buildDatasetRows();
+    downloadBlob(
+      'timepilot-dst-mismatch-2027-2028.json',
+      JSON.stringify({ source: 'TimePilot (timepilots.netlify.app)', dataset: '2027-2028 Global DST Mismatch Windows', rows }, null, 2),
+      'application/json;charset=utf-8'
+    );
+    toast.success('Downloaded 2027–2028 DST mismatch JSON dataset');
+  };
+
   return (
     <div className="space-y-8">
-      {/* Year Bar & Status */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-3">
-          <Radio className="h-5 w-5 text-amber-400" />
-          <div>
-            <div className="text-sm font-semibold">Global DST Divergence Radar</div>
-            <div className="text-xs text-muted-foreground">
-              {mismatchWindows.length} mismatch windows detected across major corridors in {year}.
-            </div>
-          </div>
-        </div>
+      {/* Live Status Banner */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-xs font-medium ${
+          liveStatus.active
+            ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+            : 'border-border bg-card text-foreground'
+        }`}
+      >
         <div className="flex items-center gap-2">
-          {[2025, 2026, 2027, 2028].map((y) => (
+          <Radio className={`h-4 w-4 shrink-0 ${liveStatus.active ? 'text-amber-400' : 'text-emerald-400'}`} />
+          <span>{liveStatus.label}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[2026, 2027, 2028].map((y) => (
             <button
               key={y}
               type="button"
               onClick={() => setYear(y)}
-              className={`rounded-md border px-3 py-1.5 text-xs font-mono font-semibold transition-colors ${
+              className={`border px-3 py-1 text-xs font-mono font-semibold transition-colors ${
                 year === y
                   ? 'border-foreground bg-foreground text-background'
                   : 'border-border bg-muted/40 hover:border-foreground/50'
@@ -120,6 +312,11 @@ export function DstRadarClient() {
               {y}
             </button>
           ))}
+          <Button variant="outline" size="sm" onClick={handleDownloadAnnualFeed} className="h-7 text-xs">
+            <Download className="mr-1.5 h-3 w-3" />
+            Annual .ics
+          </Button>
+          <SaveToDashboardLink href="/dashboard/dst-radar" />
         </div>
       </div>
 
@@ -135,7 +332,6 @@ export function DstRadarClient() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {/* Month ruler */}
           <div className="grid grid-cols-12 text-[10px] sm:text-xs font-mono text-muted-foreground border-b border-border pb-2">
             {MONTHS.map((m) => (
               <span key={m} className="text-center">
@@ -144,7 +340,6 @@ export function DstRadarClient() {
             ))}
           </div>
 
-          {/* Group bars by corridor */}
           <div className="space-y-4">
             {Array.from(new Set(mismatchWindows.map((w) => w.corridor))).map((corridor) => {
               const items = mismatchWindows.filter((w) => w.corridor === corridor);
@@ -176,7 +371,6 @@ export function DstRadarClient() {
             })}
           </div>
 
-          {/* Actionable list with .ics downloads */}
           <div className="divide-y divide-border rounded-lg border border-border overflow-hidden mt-4">
             {mismatchWindows.map((w) => (
               <div
@@ -209,6 +403,157 @@ export function DstRadarClient() {
                 </Button>
               </div>
             ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recurring Call Drift Simulator (Week-by-Week Shifts) */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-muted-foreground" />
+                Recurring Call Drift Simulator ({year})
+              </CardTitle>
+              <CardDescription>
+                Pick an anchored host city, weekday, and hour to track every week where participant wall-clock times drift.
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleCopyAlert}>
+              {copiedAlert ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+              {copiedAlert ? 'Copied alert' : 'Copy Slack/Email alert'}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Base Host City</label>
+              <select
+                value={anchorId}
+                onChange={(e) => setAnchorId(e.target.value)}
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.country})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Weekday</label>
+              <select
+                value={weekday}
+                onChange={(e) => setWeekday(Number(e.target.value))}
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {WEEKDAYS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Meeting Time ({anchorCity.name})</label>
+              <input
+                type="time"
+                value={meetingTime}
+                onChange={(e) => setMeetingTime(e.target.value)}
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground block">Participant Cities (click to toggle)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {['london', 'berlin', 'new-york', 'los-angeles', 'dubai', 'mumbai', 'tokyo', 'sydney'].map((id) => {
+                const city = cities.find((c) => c.id === id);
+                if (!city) return null;
+                const active = peerIds.includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() =>
+                      setPeerIds((prev) =>
+                        prev.includes(id)
+                          ? prev.length > 1
+                            ? prev.filter((x) => x !== id)
+                            : prev
+                          : prev.length < 4
+                            ? [...prev, id]
+                            : prev
+                      )
+                    }
+                    className={`border px-2.5 py-1 text-xs transition-colors ${
+                      active
+                        ? 'border-foreground bg-foreground text-background font-semibold'
+                        : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {city.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {driftedWeeks.length > 0 ? (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>{driftedWeeks.length} drifted week{driftedWeeks.length === 1 ? '' : 's'} detected in {year}.</strong>{' '}
+                Each transition milestone below shows exact participant local times when the gap shifts.
+              </span>
+            </div>
+          ) : (
+            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
+              No drift detected across all 52 weeks of {year}.
+            </div>
+          )}
+
+          <div className="overflow-x-auto tp-scrollbar rounded-lg border border-border">
+            <table className="w-full min-w-[520px] border-collapse text-left text-xs tabular-nums">
+              <thead className="border-b border-border bg-muted/50 uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Week</th>
+                  <th className="px-4 py-2.5 font-semibold">Date</th>
+                  {peerCities.map((pc) => (
+                    <th key={pc.id} className="px-4 py-2.5 font-semibold">
+                      {pc.name}
+                    </th>
+                  ))}
+                  <th className="px-4 py-2.5 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {displayedDriftWeeks.map((row) => (
+                  <tr
+                    key={row.dateIso}
+                    className={row.driftedCities.length > 0 ? 'bg-amber-500/10' : 'bg-card'}
+                  >
+                    <td className="px-4 py-2.5 font-mono text-muted-foreground">W{row.week}</td>
+                    <td className="px-4 py-2.5 font-mono text-foreground">{row.dateIso}</td>
+                    {peerCities.map((pc) => (
+                      <td key={pc.id} className="px-4 py-2.5 font-mono font-semibold text-foreground">
+                        {row.localTimes[pc.id]}
+                      </td>
+                    ))}
+                    <td className="px-4 py-2.5">
+                      {row.driftedCities.length > 0 ? (
+                        <span className="font-semibold text-amber-400">Shifted</span>
+                      ) : (
+                        <span className="text-muted-foreground">Baseline</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </CardContent>
       </Card>
@@ -283,85 +628,23 @@ export function DstRadarClient() {
         </div>
       </div>
 
-      {/* Recurring Meeting Shift Simulator */}
+      {/* 2027-2028 Open Research Dataset (CSV & JSON) */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-muted-foreground" />
-            Does My Recurring Meeting Shift?
-          </CardTitle>
+          <CardTitle className="text-base">2027–2028 Global DST Mismatch Dataset</CardTitle>
           <CardDescription>
-            Test a weekly call anchored in one city and see how the other attendee’s wall-clock time drifts across {year}.
+            Downloadable reference dataset for HR teams, operations leads, journalists, and automated scheduling workflows.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Host City (Anchored)</label>
-              <select
-                value={anchorId}
-                onChange={(e) => setAnchorId(e.target.value)}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                {cities.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.country})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Meeting Time (Host)</label>
-              <input
-                type="time"
-                value={meetingTime}
-                onChange={(e) => setMeetingTime(e.target.value)}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Guest City</label>
-              <select
-                value={peerId}
-                onChange={(e) => setPeerId(e.target.value)}
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                {cities.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.country})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {distinctPeerTimes > 1 ? (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>
-                <strong>Yes — this call shifts.</strong> Keeping it fixed at {meetingTime} in{' '}
-                {anchorCity.name} results in <strong>{distinctPeerTimes} different local times</strong>{' '}
-                for {peerCity.name} during {year}.
-              </span>
-            </div>
-          ) : (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
-              No drift detected across these four probe dates — both cities keep the same relative gap.
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {recurringSamples.map((s) => (
-              <div key={s.dateIso} className="rounded-lg border border-border bg-muted/40 p-3.5 space-y-1">
-                <div className="text-[11px] font-medium text-muted-foreground">{s.label}</div>
-                <div className="text-xs font-mono text-muted-foreground">{s.dateIso}</div>
-                <div className="pt-2 text-lg font-bold font-mono">{s.otherLocal}</div>
-                <div className="text-xs text-muted-foreground">
-                  in {peerCity.name} ({s.diffHours >= 0 ? `+${s.diffHours}` : s.diffHours}h)
-                </div>
-              </div>
-            ))}
-          </div>
+        <CardContent className="flex flex-wrap gap-3">
+          <Button variant="outline" size="sm" onClick={downloadDatasetCsv}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Download CSV (2027–2028)
+          </Button>
+          <Button variant="outline" size="sm" onClick={downloadDatasetJson}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Download JSON (2027–2028)
+          </Button>
         </CardContent>
       </Card>
     </div>

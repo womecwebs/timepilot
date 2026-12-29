@@ -1,15 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CitySearch } from '@/components/city-search';
 import { City, cities } from '@/lib/timezone-data';
-import { isBusinessHours, formatShortTime, getTimezoneAbbreviation } from '@/lib/timezone-utils';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { isBusinessHours, getTimezoneAbbreviation, observesDST } from '@/lib/timezone-utils';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import {
   Briefcase,
-  Clock,
   CheckCircle,
   XCircle,
   Globe,
@@ -17,9 +15,23 @@ import {
 import { FocusToolShell } from '@/components/focus-tool-shell';
 import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
+import { MarketsTicker } from '@/components/tool-upgrades/markets-ticker';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { canonicalUrl } from '@/lib/seo-config';
+
+const SUN_THU_COUNTRIES = new Set(['UAE', 'United Arab Emirates', 'Qatar', 'Saudi Arabia', 'Israel', 'Egypt']);
 
 export default function BusinessHoursPage() {
   const [selectedCities, setSelectedCities] = useState<City[]>([]);
+  const [filterMode, setFilterMode] = useState<'all' | 'open' | 'sun-thu' | 'no-dst' | 'closing'>('all');
+
+  useEffect(() => {
+    const defaults = ['london', 'new-york', 'dubai', 'tokyo', 'singapore', 'sydney']
+      .map((slug) => cities.find((c) => c.citySlug === slug))
+      .filter((c): c is City => Boolean(c));
+    setSelectedCities(defaults);
+  }, []);
 
   const addCity = (city: City) => {
     if (!selectedCities.some((c) => c.id === city.id)) {
@@ -31,8 +43,37 @@ export default function BusinessHoursPage() {
     setSelectedCities(selectedCities.filter((c) => c.id !== cityId));
   };
 
+  const isClosingSoon = (city: City): boolean => {
+    if (!isBusinessHours(city)) return false;
+    const endHour = parseInt(city.businessHoursEnd, 10) || 17;
+    const localHour = parseInt(
+      new Intl.DateTimeFormat('en-GB', { timeZone: city.timezone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()),
+      10
+    ) % 24;
+    return endHour - localHour <= 2 && endHour - localHour >= 0;
+  };
+
+  const visibleCities = selectedCities.filter((city) => {
+    if (filterMode === 'open') return isBusinessHours(city);
+    if (filterMode === 'sun-thu') return SUN_THU_COUNTRIES.has(city.country);
+    if (filterMode === 'no-dst') return !observesDST(city.timezone);
+    if (filterMode === 'closing') return isClosingSoon(city);
+    return true;
+  });
+
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Business Hours & Markets Checker"
+        description="Check live business hours, financial exchange status, Sun–Thu workweeks, and DST rules across global cities."
+        url={canonicalUrl('/business-hours')}
+        featureList={[
+          'Live global financial markets ticker',
+          'Open Now and Closing Soon filters',
+          'Sun–Thu workweek filtering',
+          'No-DST hub filtering',
+        ]}
+      />
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <Briefcase className="h-10 w-10 text-foreground mx-auto mb-3" />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
@@ -82,13 +123,41 @@ export default function BusinessHoursPage() {
         relatedTools={<DarkRelatedToolsGrid currentSlug="business-hours" />}
       >
 
-      {/* Search */}
-      <div className="max-w-xl mx-auto mb-8">
-        <CitySearch
-          placeholder="Add a city to check business hours..."
-          redirectOnClick={false}
-          onSelect={addCity}
-        />
+      <MarketsTicker />
+
+      {/* Search & Filter */}
+      <div className="max-w-2xl mx-auto mb-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex-1">
+          <CitySearch
+            placeholder="Add a city to check business hours..."
+            redirectOnClick={false}
+            onSelect={addCity}
+          />
+        </div>
+        <SaveToDashboardLink href="/dashboard/hours" label="Save to Dashboard" />
+      </div>
+
+      <div className="max-w-4xl mx-auto mb-6 flex flex-wrap justify-center gap-2">
+        {[
+          { id: 'all', label: `All (${selectedCities.length})` },
+          { id: 'open', label: 'Open Now' },
+          { id: 'sun-thu', label: 'Sun–Thu' },
+          { id: 'no-dst', label: 'No DST' },
+          { id: 'closing', label: 'Closing Soon' },
+        ].map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            onClick={() => setFilterMode(chip.id as 'all' | 'open' | 'sun-thu' | 'no-dst' | 'closing')}
+            className={`border px-3 py-1 text-xs font-medium transition-colors ${
+              filterMode === chip.id
+                ? 'border-foreground bg-foreground text-background'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
       {/* Quick Add */}
@@ -114,8 +183,13 @@ export default function BusinessHoursPage() {
       {/* Results */}
       {selectedCities.length > 0 && (
         <div className="max-w-4xl mx-auto">
+          {visibleCities.length === 0 ? (
+            <div className="border border-border bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+              No cities match the selected filter right now. Try switching back to All.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {selectedCities.map((city) => {
+            {visibleCities.map((city) => {
               const isOpen = isBusinessHours(city);
               const tzAbbr = getTimezoneAbbreviation(city.timezone);
 
@@ -176,6 +250,7 @@ export default function BusinessHoursPage() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

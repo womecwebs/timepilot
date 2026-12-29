@@ -10,6 +10,7 @@ import {
   AdSkyscraper300x600,
 } from '@/components/ad-units';
 import { SITE_URL, generateBreadcrumbSchema, generateFAQSchema } from '@/lib/seo-config';
+import { buildSoftwareApplicationSchema } from '@/lib/json-ld';
 
 const PAGE_URL = `${SITE_URL}/tools/dst-mismatch-radar`;
 
@@ -99,6 +100,12 @@ export default function DstMismatchRadarPage() {
       { name: 'DST Mismatch Radar', url: PAGE_URL },
     ]),
     generateFAQSchema(faqs),
+    buildSoftwareApplicationSchema({
+      name: 'TimePilot DST Mismatch Radar',
+      description: 'Track Daylight Saving Time mismatch weeks across 2026–2028, simulate recurring call drift, copy Slack alerts, and export annual .ics feeds and CSV/JSON datasets.',
+      url: PAGE_URL,
+      featureList: ['Multi-year 2026–2028 mismatch radar', 'Recurring call drift simulator', 'Annual .ics reminder feed', '2027–2028 CSV & JSON dataset exports'],
+    }),
   ];
 
   return (

@@ -30,6 +30,7 @@ import {
   Clock,
   Cloud,
   Copy,
+  Download,
   FileText,
   Link2,
   Plus,
@@ -88,6 +89,12 @@ const DEFAULT_MEMBERS: TeamMemberRecord[] = [
     workdays: [0, 1, 2, 3, 4],
     handoffNote: 'Sunday–Thursday schedule.',
   },
+];
+
+const ROSTER_TEMPLATES: Array<{ label: string; name: string; slugs: string[] }> = [
+  { label: 'EU + US', name: 'EU + US Core', slugs: ['london', 'berlin', 'new-york', 'san-francisco'] },
+  { label: 'Follow-the-Sun', name: 'Follow-the-Sun Ops', slugs: ['sydney', 'singapore', 'london', 'new-york'] },
+  { label: 'US + APAC', name: 'US + APAC Eng', slugs: ['san-francisco', 'new-york', 'tokyo', 'bangalore'] },
 ];
 
 function summarizeWorkdays(days: number[]): string {
@@ -361,6 +368,114 @@ export function TeamPlannerClient() {
     }
   };
 
+  const onlineNowCount = useMemo(() => {
+    if (!hydrated) return 0;
+    const now = new Date();
+    return members.filter((m) => {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: m.ianaTimezone,
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(now);
+      const wdMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const dow = wdMap[parts.find((p) => p.type === 'weekday')?.value || 'Mon'] ?? 1;
+      if (!m.workdays.includes(dow)) return false;
+      const h = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10) % 24;
+      const min = parseInt(parts.find((p) => p.type === 'minute')?.value || '0', 10);
+      const cur = h + min / 60;
+      return cur >= parseTimeToHours(m.workStart) && cur < parseTimeToHours(m.workEnd);
+    }).length;
+  }, [hydrated, members]);
+
+  const applyTemplate = (tpl: (typeof ROSTER_TEMPLATES)[number]) => {
+    const nextMembers: TeamMemberRecord[] = tpl.slugs
+      .map((slug, idx) => {
+        const city = cities.find((c) => c.citySlug === slug);
+        if (!city) return null;
+        return {
+          id: `tpl-${idx}-${city.citySlug}`,
+          name: '',
+          role: 'Team member',
+          citySlug: city.citySlug,
+          ianaTimezone: city.timezone,
+          workStart: city.businessHoursStart,
+          workEnd: city.businessHoursEnd,
+          workdays: [1, 2, 3, 4, 5],
+        };
+      })
+      .filter((item): item is TeamMemberRecord => Boolean(item));
+    if (nextMembers.length >= 2) {
+      setTeamName(tpl.name);
+      setActiveTeamId(null);
+      setMembers(nextMembers);
+      toast.success(`Loaded "${tpl.name}" template.`);
+    }
+  };
+
+  const downloadRosterPng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 675;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(0, 0, 1200, 675);
+    ctx.strokeStyle = '#27272a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, 1144, 619);
+
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '600 18px monospace';
+    ctx.fillText('TIMEPILOT TEAM ROSTER', 64, 84);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 44px sans-serif';
+    ctx.fillText(teamName.slice(0, 38), 64, 140);
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '400 20px monospace';
+    ctx.fillText(`Date: ${dateStr}   ·   ${members.length} members   ·   ${onlineNowCount} online now`, 64, 178);
+
+    const startY = 236;
+    const rowH = 54;
+    memberPairs.slice(0, 6).forEach(({ member, baseCity }, idx) => {
+      const y = startY + idx * rowH;
+      ctx.fillStyle = idx % 2 === 0 ? '#18181b' : '#111113';
+      ctx.fillRect(64, y, 1072, 44);
+      ctx.fillStyle = '#f4f4f5';
+      ctx.font = '600 19px sans-serif';
+      ctx.fillText((member.name || baseCity.name).slice(0, 22), 84, y + 29);
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = '400 17px monospace';
+      ctx.fillText(`${baseCity.name} (${member.ianaTimezone})`, 360, y + 29);
+      ctx.fillStyle = '#e4e4e7';
+      ctx.fillText(`${member.workStart}–${member.workEnd}  ${summarizeWorkdays(member.workdays)}`, 830, y + 29);
+    });
+
+    const top = topSlots[0];
+    if (top) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 20px monospace';
+      ctx.fillText(
+        `Best overlap: ${String(top.utcHour).padStart(2, '0')}:${String(top.utcMinute).padStart(2, '0')} UTC (${top.score}/100 ${top.quality})`,
+        64,
+        604
+      );
+    }
+    ctx.fillStyle = '#71717a';
+    ctx.font = '400 16px monospace';
+    ctx.fillText('timepilots.netlify.app', 940, 604);
+
+    const link = document.createElement('a');
+    link.download = `timepilot-roster-${dateStr}.png`;
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast.success('PNG roster card downloaded.');
+  };
+
   const launchPollFromTopSlots = () => {
     const slots = topSlots.slice(0, 4).map((s) => {
       const dt = new Date(`${dateStr}T00:00:00Z`);
@@ -418,10 +533,30 @@ export function TeamPlannerClient() {
               ))}
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground">
-              <Cloud className="h-3.5 w-3.5" />
-              {cloudReady ? 'Cloud sync ready' : 'Local-first (zero login)'}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-mono text-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {hydrated ? `${onlineNowCount}/${members.length} online now` : '-- online'}
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground">
+                <Cloud className="h-3.5 w-3.5" />
+                {cloudReady ? 'Cloud sync ready' : 'Local-first (zero login)'}
+              </div>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Templates:</span>
+            {ROSTER_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                onClick={() => applyTemplate(tpl)}
+                className="border border-border bg-muted/30 px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-foreground transition-colors"
+              >
+                {tpl.label}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -848,7 +983,11 @@ export function TeamPlannerClient() {
           <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-neutral-950 p-4 font-mono text-xs text-neutral-100 leading-relaxed">
             <code>{availabilityExport}</code>
           </pre>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={downloadRosterPng}>
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Download PNG Card
+            </Button>
             <Button size="sm" onClick={copyAvailabilityCard}>
               {copiedKey === 'card' ? (
                 <Check className="mr-1.5 h-3.5 w-3.5" />

@@ -15,6 +15,9 @@ import {
   ArrowRight,
   Vote,
 } from 'lucide-react';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
+import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
+import { canonicalUrl } from '@/lib/seo-config';
 
 export const metadata: Metadata = {
   title: 'Team Timezone Planner — Persistent Rosters & Availability Cards',
@@ -25,6 +28,17 @@ export const metadata: Metadata = {
 export default function TeamTimezonePlannerPage() {
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot Team Timezone Planner"
+        description="Coordinate distributed teams with persistent rosters, Sun–Thu or Mon–Fri schedules, live online counts, PNG roster card exports, and async polls."
+        url={canonicalUrl('/team-timezone-planner')}
+        featureList={[
+          'Persistent team rosters with shareable URL hashes',
+          'Custom Mon–Fri and Sun–Thu workweeks',
+          'Exportable Markdown, Slack, and PNG roster cards',
+          'One-click async meeting polls',
+        ]}
+      />
       {/* Dark-First Editorial Hero */}
       <header className="relative w-full overflow-hidden border-b border-neutral-800 bg-neutral-950">
         <img
@@ -35,9 +49,16 @@ export default function TeamTimezonePlannerPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-black/70 to-black/40" />
         <div className="relative z-10 container mx-auto max-w-7xl px-4 pt-20 pb-10">
-          <div className="inline-flex items-center gap-2 rounded-md border border-neutral-700 bg-black/60 px-3 py-1 text-xs font-medium uppercase tracking-wider text-neutral-300 mb-4 backdrop-blur-sm">
-            <Users className="h-3.5 w-3.5 text-neutral-200" />
-            Local-First Team Workspace
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="inline-flex items-center gap-2 rounded-md border border-neutral-700 bg-black/60 px-3 py-1 text-xs font-medium uppercase tracking-wider text-neutral-300 backdrop-blur-sm">
+              <Users className="h-3.5 w-3.5 text-neutral-200" />
+              Local-First Team Workspace
+            </div>
+            <SaveToDashboardLink
+              href="/dashboard/team"
+              label="Open in Team Dashboard"
+              className="border-white/20 text-neutral-200 hover:border-white hover:text-white"
+            />
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-3">
             Team Timezone Planner

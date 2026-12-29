@@ -10,6 +10,7 @@ import {
   AdSkyscraper300x600,
 } from '@/components/ad-units';
 import { SITE_URL, generateBreadcrumbSchema, generateFAQSchema } from '@/lib/seo-config';
+import { buildSoftwareApplicationSchema } from '@/lib/json-ld';
 
 const PAGE_URL = `${SITE_URL}/tools/business-days-calculator`;
 
@@ -92,6 +93,12 @@ export default function BusinessDaysCalculatorPage() {
       { name: 'Business Days Calculator', url: PAGE_URL },
     ]),
     generateFAQSchema(faqs),
+    buildSoftwareApplicationSchema({
+      name: 'TimePilot Business Days Calculator',
+      description: 'Calculate working days across 42 countries with SLA Net 15/30/60/90 presets, visual calendar grid, billable hours, contract clauses, and excluded-dates CSV exports.',
+      url: PAGE_URL,
+      featureList: ['Net 15/30/60/90 SLA presets', 'Cross-border 2-country intersection', 'Billable hours & contract clause copy', 'Visual calendar grid', 'Excluded-dates CSV export'],
+    }),
   ];
 
   return (

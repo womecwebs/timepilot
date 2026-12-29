@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { getTimezoneOffsetString, observesDST } from '@/lib/timezone-utils';
 import { canonicalUrl } from '@/lib/seo-config';
+import { ClockPinnedStrip } from '@/components/tool-upgrades/clock-pinned-strip';
+import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 
 export const metadata: Metadata = {
   title: 'World Clock — Live Time Worldwide',
@@ -108,6 +110,17 @@ export default function WorldClockPage() {
 
   return (
     <main className="w-full">
+      <SoftwareAppJsonLd
+        name="TimePilot World Clock"
+        description="Live world clock across 58 major cities with pinned favorites, solar day/night bars, 12h/24h toggle, and fullscreen TV/Wall clock mode."
+        url={canonicalUrl('/clock')}
+        featureList={[
+          'Pinned personal cities saved locally',
+          'Live solar daylight progress indicator',
+          '12h/24h and seconds toggle',
+          'Fullscreen TV and Wall Clock mode',
+        ]}
+      />
       {/* Header */}
       <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
         <Clock className="h-10 w-10 text-foreground mx-auto mb-3" />
@@ -178,6 +191,7 @@ export default function WorldClockPage() {
         }
         relatedTools={<DarkRelatedToolsGrid currentSlug="clock" />}
       >
+        <ClockPinnedStrip />
         <section>
           <h2 className="text-2xl font-bold mb-5 flex items-center gap-2">
             <Globe className="h-6 w-6 text-foreground" />

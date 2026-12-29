@@ -14,18 +14,15 @@
 - [ ] **Verify Domain Property in Google Search Console**, submit new sitemap, and run Change of Address tool.
 
 ## 2. Live Supabase Auth, Database & Realtime Activation
-- [ ] **Create production Supabase project**.
-- [ ] **Run SQL migrations in order**:
-  1. `supabase/migrations/20261228000001_initial_schema.sql`
-  2. `supabase/migrations/20261228000002_rls_policies.sql`
-  3. `supabase/migrations/20261229000003_dashboard_collaboration.sql`
-- [ ] **Add env variables** to hosting environment:
+- [x] **Create production Supabase project & run migrations 1–3** *(user confirmed)*.
+- [ ] **Run optional follow-up migration 4** (`supabase/migrations/20261229000004_fix_rls_recursion.sql`) in Supabase SQL Editor to prevent recursive RLS policy errors for invited team members and enable owner deletion on rotation history.
+- [ ] **Confirm env variables are set in every runtime** (both your hosting provider and this preview environment, since no Supabase env vars were detected inside the container shell during the automated check):
   - `NEXT_PUBLIC_SUPABASE_URL`
-  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — safe for browser, respects RLS; replaces legacy `anon` key)
-  - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **server-only**, never prefix with `NEXT_PUBLIC_`; replaces legacy `service_role` key)
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` *(safe for browser, respects RLS)*
+  - `SUPABASE_SECRET_KEY` *(server-only — never expose to browser code)*
 - [ ] **Configure Auth Redirect URLs & Google OAuth Provider** in Supabase Dashboard (`https://<domain>/dashboard`).
-- [ ] **Test real multi-user invite acceptance & Realtime live sync** between two separate browser accounts on `/dashboard/team`.
-- [ ] **Switch `/poll/[slug]` writes to Supabase** once live keys are connected so guest votes persist centrally without needing updated `#p=` links.
+- [ ] **Run live end-to-end sign-in, password reset, multi-user invite acceptance & Realtime live sync test** between two separate browser accounts on `/dashboard/team`.
+- [ ] **Switch `/poll/[slug]` writes to Supabase** once live keys are verified so guest votes persist centrally without needing updated `#p=` links.
 - [ ] **Wire automated DST email/webhook alerts** reading from `public.dst_subscriptions` (via Resend or Supabase Edge Function cron).
 
 ## 3. Staged Google Indexing Unlock *(Do NOT flip early!)*
@@ -67,3 +64,14 @@
 - [x] 7-day `localStorage` cache for `/api/holidays` inside `PublicHolidays`.
 - [x] Contextual affiliate intent matcher (`getContextualOffers`) & typed GA4 attribution helpers.
 - [x] Automated Node accuracy test harness (`scripts/test-accuracy.mjs` — 7/7 DST/offset/Date-Line assertions).
+
+## Completed in Phase 7 & Auth Hardening (December 2026) — Reference Only
+- [x] Removed all demo/sandbox bypasses and all API key / env var statements from dashboard UI; added password reset flow, strict authenticated remote hydration, and explicit one-click browser data import on Settings.
+- [x] Added follow-up migration `supabase/migrations/20261229000004_fix_rls_recursion.sql` fixing recursive workspace member RLS policy.
+- [x] Added **light-dark monochrome scrollbars** globally across Focus Mode tool pages and `/dashboard`, plus **desktop collapsible left sidebar** (`localStorage`-persisted icon rail).
+- [x] **Track 7.1**: Shared SSR-safe habit layer (`lib/user-pins.ts`), `RecentPairsStrip`, `SaveToDashboardLink`, and `SoftwareAppJsonLd`.
+- [x] **Track 7.2**: Upgraded `/tools/discord-timestamp-generator`, `/tools/creator-drop-planner`, `/tools/dst-mismatch-radar` (with 2027–2028 CSV/JSON exports), and `/tools/business-days-calculator`.
+- [x] **Track 7.3**: Differentiated all 12 dynamic `/tools/[slug]` pages via `ToolSpecialistPanel`.
+- [x] **Track 7.4**: Upgraded all 10 flagship root tool pages (`/clock`, `/time-converter`, `/time-difference`, `/meeting-planner`, `/business-hours`, `/team-timezone-planner`, `/jet-lag-calculator`, `/arrival-time-calculator`, `/weather`, `/daylight-saving-time`) with daily-habit upgrades and `SoftwareApplication` JSON-LD.
+- [x] **Track 7.5**: Added OpenAPI 3.1 spec (`public/openapi.json`), upgraded `Cmd/Ctrl + K` Command Palette copy actions, and added `/widgets` size presets, platform tabs, and attribution toggle.
+- [x] Expanded `scripts/test-accuracy.mjs` to 10/10 assertions.

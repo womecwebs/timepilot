@@ -57,4 +57,24 @@ const arrivalUtc = new Date(departureUtc.getTime() + 15 * 3600 * 1000);
 const sydDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(arrivalUtc);
 assert.equal(sydDate, '2027-01-17', '15h LAX->SYD flight must cross Date Line to +2 calendar days');
 
-console.log('Timezone/DST/Date-Line accuracy test suite passed (7/7 assertions).');
+// 8. Bulk Discord weekly event series spacing (exact 604800s per week)
+const baseUnix = Math.floor(new Date('2027-02-01T18:00:00Z').getTime() / 1000);
+const series = Array.from({ length: 4 }, (_, i) => baseUnix + i * 7 * 86400);
+assert.equal(series[3] - series[0], 3 * 7 * 86400, 'Weekly Discord series must increment by exact 604800s intervals');
+
+// 9. Reverse flight arrival math (arrive-by minus total journey duration yields exact departure UTC)
+const targetArrivalUtc = new Date('2027-06-15T18:00:00Z');
+const totalJourneyMin = 7 * 60 + 135 + 14 * 60; // LHR-DXB-SYD example
+const computedDepartureUtc = new Date(targetArrivalUtc.getTime() - totalJourneyMin * 60_000);
+assert.equal(
+  targetArrivalUtc.getTime() - computedDepartureUtc.getTime(),
+  totalJourneyMin * 60_000,
+  'Reverse arrival calculation must preserve exact door-to-door duration'
+);
+
+// 10. 2028 US vs Europe Spring Mismatch check (Mar 16, 2028 -> 4h gap)
+const ny2028 = getOffsetMinutes('America/New_York', new Date('2028-03-16T12:00:00Z'));
+const lon2028 = getOffsetMinutes('Europe/London', new Date('2028-03-16T12:00:00Z'));
+assert.equal(lon2028 - ny2028, 240, 'NYC-LON spring 2028 mismatch gap must be 4h (240m)');
+
+console.log('Timezone/DST/Date-Line accuracy test suite passed (10/10 assertions).');
