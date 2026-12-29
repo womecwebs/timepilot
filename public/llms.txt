@@ -23,6 +23,11 @@ TimePilot provides accurate global time zone information, live world clocks, dat
 
 ## Scheduling Tool Suite
 
+- Tools Hub: https://timepilots.netlify.app/tools
+- Discord Timestamp Generator: https://timepilots.netlify.app/tools/discord-timestamp-generator
+- Creator Drop Planner: https://timepilots.netlify.app/tools/creator-drop-planner
+- DST Mismatch Radar: https://timepilots.netlify.app/tools/dst-mismatch-radar
+- Business Days Calculator: https://timepilots.netlify.app/tools/business-days-calculator
 - https://timepilots.netlify.app/tools/meeting-time-calculator
 - https://timepilots.netlify.app/tools/business-hours-calculator
 - https://timepilots.netlify.app/tools/utc-offset-calculator
@@ -35,6 +40,13 @@ TimePilot provides accurate global time zone information, live world clocks, dat
 - https://timepilots.netlify.app/tools/world-holiday-calendar
 - https://timepilots.netlify.app/tools/dst-checker
 - https://timepilots.netlify.app/tools/time-api-playground
+
+## Public Read-Only REST API (No Key, 60 req/min)
+
+- Current Time: https://timepilots.netlify.app/api/v1/time?tz=Asia/Tokyo
+- Convert Instant: https://timepilots.netlify.app/api/v1/convert?from=America/New_York&to=Europe/London
+- Meeting Overlap: https://timepilots.netlify.app/api/v1/overlap?cities=london,new-york,mumbai
+- DST Transitions: https://timepilots.netlify.app/api/v1/dst?tz=Europe/London&year=2026
 
 ## Directories & Curated Pages
 

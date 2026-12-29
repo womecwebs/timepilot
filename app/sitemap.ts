@@ -79,11 +79,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   });
 
-  // Guides (10), Remote Work (8), Scheduling Tools (12)
+  // Guides (10), Remote Work (8), Scheduling Tools Hub + Phase 3 Tools (3) + Dynamic Tools (12)
   guides.forEach((guide) =>
     sitemapEntries.push({
       url: `${SITE_URL}/guides/${guide.slug}`,
-      lastModified: new Date('2026-07-20T00:00:00Z'),
+      lastModified: new Date(`${guide.dateModified}T00:00:00Z`),
     })
   );
   remoteWorkPages.forEach((page) =>
@@ -92,10 +92,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date('2026-07-20T00:00:00Z'),
     })
   );
+  [
+    '/tools',
+    '/tools/discord-timestamp-generator',
+    '/tools/creator-drop-planner',
+    '/tools/dst-mismatch-radar',
+    '/tools/business-days-calculator',
+  ].forEach((path) =>
+    sitemapEntries.push({
+      url: `${SITE_URL}${path}`,
+      lastModified: new Date('2026-12-29T00:00:00Z'),
+    })
+  );
   schedulingTools.forEach((tool) =>
     sitemapEntries.push({
       url: `${SITE_URL}/tools/${tool.slug}`,
-      lastModified: new Date('2026-12-27T00:00:00Z'),
+      lastModified: new Date('2026-12-28T00:00:00Z'),
     })
   );
 

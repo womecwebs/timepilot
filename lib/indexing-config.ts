@@ -8,6 +8,10 @@
  *   until domain authority grows and GSC index coverage exceeds 80%.
  */
 
+/** Phase 4 staged directory hub flags — keep false until GSC indexed coverage exceeds 80%. */
+export const ENABLE_INDEX_AIRPORT_HUBS = false;
+export const ENABLE_INDEX_COUNTRY_HUBS = false;
+
 export const TIER1_HUB_SLUGS = [
   'london',
   'new-york',

@@ -45,9 +45,29 @@ for (const asset of ['public/icon.svg', 'public/robots.txt']) {
   try { await access(join(root, asset)); } catch { failures.push(`Required asset missing: ${asset}`); }
 }
 
+assert(
+  sitemap.includes("'/tools'") &&
+    sitemap.includes("'/tools/discord-timestamp-generator'") &&
+    sitemap.includes("'/tools/creator-drop-planner'") &&
+    sitemap.includes("'/tools/dst-mismatch-radar'") &&
+    sitemap.includes("'/tools/business-days-calculator'"),
+  'Sitemap must include Phase 3 and Phase 4 Tier 1 tool routes.'
+);
+
+const indexingConfig = await read('lib/indexing-config.ts');
+assert(
+  indexingConfig.includes('export const ENABLE_INDEX_AIRPORT_HUBS = false;') &&
+    indexingConfig.includes('export const ENABLE_INDEX_COUNTRY_HUBS = false;'),
+  'Staged /airport and /country hub indexing flags must remain false during Phase 4.'
+);
+assert(
+  !sitemap.includes('/airport/') && !sitemap.includes('/country/'),
+  'Staged /airport and /country hubs must not be submitted in sitemap.ts yet.'
+);
+
 if (failures.length) {
   console.error(failures.map(item => `- ${item}`).join('\n'));
   process.exit(1);
 }
 
-console.log('SEO source verification passed. Expected Phase 2 sitemap total: 281 canonical URLs.');
+console.log('SEO source verification passed. Expected Phase 4 sitemap total: 286 canonical URLs.');

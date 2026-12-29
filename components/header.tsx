@@ -42,7 +42,12 @@ import {
 import { GlobalSearch } from './global-search';
 
 const toolsMenu = [
-  { name: 'Best Meeting Time', href: '/tools/meeting-time-calculator', icon: Users, description: 'Score fair times for multiple participants' },
+  { name: 'All Tools Hub', href: '/tools', icon: Calculator, description: 'Browse every timezone & creator tool' },
+  { name: '24h Time Scrubber', href: '/tools/meeting-time-calculator', icon: Users, description: 'Drag across 24 hours & copy invites' },
+  { name: 'Discord Timestamps', href: '/tools/discord-timestamp-generator', icon: Timer, description: 'All 7 live <t:UNIX:R> tags' },
+  { name: 'Creator Drop Planner', href: '/tools/creator-drop-planner', icon: CalendarDays, description: 'Global YouTube & stream countdowns' },
+  { name: 'DST Mismatch Radar', href: '/tools/dst-mismatch-radar', icon: SunDim, description: 'Clock-change weeks & .ics reminders' },
+  { name: 'Business Days Calc', href: '/tools/business-days-calculator', icon: Briefcase, description: 'Weekends & live holiday math' },
   { name: 'World Clock', href: '/clock', icon: Clock, description: 'View current time in cities worldwide' },
   { name: 'Time Converter', href: '/time-converter', icon: Timer, description: 'Convert time between zones' },
   { name: 'Time Difference', href: '/time-difference', icon: Calculator, description: 'Calculate hours between cities' },
