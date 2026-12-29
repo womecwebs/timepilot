@@ -145,21 +145,20 @@ export function FocusToolShell({
               : 'container mx-auto max-w-7xl px-4 py-8'
           }
         >
-          <div
-            className={`mx-auto max-w-7xl grid grid-cols-1 gap-8 items-start ${
-              showFocusOverlay
-                ? 'lg:grid-cols-[minmax(0,1fr)_300px]'
-                : 'lg:grid-cols-[minmax(0,1fr)_300px]'
-            }`}
-          >
+          <div className="mx-auto max-w-7xl grid grid-cols-1 gap-8 items-start lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0">{children}</div>
             <aside
               aria-label="Featured partner offers"
-              className={`w-full lg:w-[300px] lg:shrink-0 ${
+              className={`w-full lg:w-[340px] lg:shrink-0 ${
                 showFocusOverlay ? 'lg:sticky lg:top-0' : 'lg:sticky lg:top-24'
               }`}
             >
-              {sidebar}
+              <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-100/90 dark:bg-neutral-900/90 p-4 backdrop-blur-sm">
+                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  Featured partners
+                </p>
+                <div className="flex flex-col items-center gap-5">{sidebar}</div>
+              </div>
             </aside>
           </div>
         </div>

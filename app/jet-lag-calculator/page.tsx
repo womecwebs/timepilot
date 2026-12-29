@@ -21,10 +21,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { JetLagAffiliates } from '@/components/affiliate-cards';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
 import {
   AdLeaderboard728x90,
   AdBanner320x100,
-  ToolWithSkyscraperLayout,
+  AdSkyscraper300x600,
 } from '@/components/ad-units';
 import {
   Plane,
@@ -190,9 +192,9 @@ export default function JetLagCalculatorPage() {
   };
 
   return (
-    <ToolWithSkyscraperLayout startIndex={0}>
-      {/* Editorial Dark-First Hero Card */}
-      <div className="relative overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950 mb-8">
+    <main className="w-full">
+      {/* Editorial Dark-First Hero Header */}
+      <header className="relative w-full overflow-hidden border-b border-neutral-800 bg-neutral-950">
         <img
           src="/images/features/circadian-cabin.jpg"
           alt="Calm aircraft cabin at dusk with soft horizon light representing circadian jet lag planning"
@@ -200,12 +202,12 @@ export default function JetLagCalculatorPage() {
           className="absolute inset-0 h-full w-full object-cover opacity-50"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-black/70 to-black/40" />
-        <div className="relative z-10 p-6 sm:p-10 text-left">
+        <div className="relative z-10 container mx-auto max-w-7xl px-4 pt-20 pb-10 text-left">
           <div className="inline-flex items-center gap-2 rounded-md border border-neutral-700 bg-black/60 px-3 py-1 text-xs font-medium uppercase tracking-wider text-neutral-300 mb-4 backdrop-blur-sm">
             <Moon className="h-3.5 w-3.5 text-neutral-200" />
             Pragmatic Circadian Planner
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-3">
             Jet Lag Calculator &amp; Recovery Plan
           </h1>
           <p className="max-w-2xl text-base sm:text-lg text-neutral-300 leading-relaxed">
@@ -213,9 +215,48 @@ export default function JetLagCalculatorPage() {
             chronotype and trip length — plus a one-click calendar (.ics) export.
           </p>
         </div>
-      </div>
+      </header>
 
-      <AdLeaderboard728x90 startIndex={0} className="mb-8" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={0} />}
+        sidebar={<AdSkyscraper300x600 startIndex={0} />}
+        belowFold={
+          <div className="max-w-4xl space-y-10 pt-6">
+            <div>
+              <h2 className="text-xl font-bold mb-4">Popular Flight Route Guides</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { from: 'london', to: 'new-york' },
+                  { from: 'dubai', to: 'sydney' },
+                  { from: 'tokyo', to: 'los-angeles' },
+                  { from: 'london', to: 'tokyo' },
+                ].map((route) => {
+                  const fromCity = cities.find((c) => c.id === route.from);
+                  const toCity = cities.find((c) => c.id === route.to);
+                  if (!fromCity || !toCity) return null;
+                  return (
+                    <Link
+                      key={`${route.from}-${route.to}`}
+                      href={`/jet-lag/${fromCity.citySlug}/${toCity.citySlug}`}
+                      className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
+                    >
+                      <span>
+                        <span className="font-medium">{fromCity.name}</span>
+                        <span className="mx-2 text-muted-foreground">→</span>
+                        <span className="font-medium">{toCity.name}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            <AdBanner320x100 startIndex={3} />
+            <JetLagAffiliates />
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="jet-lag-calculator" />}
+      >
 
       {/* Calculator Card */}
       <Card className="mb-10 border-neutral-200 dark:border-neutral-800">
@@ -680,41 +721,7 @@ export default function JetLagCalculatorPage() {
         </div>
       )}
 
-      {/* Popular Routes */}
-      <div className="mb-12">
-        <h2 className="text-xl font-bold mb-4">Popular Flight Route Guides</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            { from: 'london', to: 'new-york' },
-            { from: 'dubai', to: 'sydney' },
-            { from: 'tokyo', to: 'los-angeles' },
-            { from: 'london', to: 'tokyo' },
-          ].map((route) => {
-            const fromCity = cities.find((c) => c.id === route.from);
-            const toCity = cities.find((c) => c.id === route.to);
-            if (!fromCity || !toCity) return null;
-            return (
-              <Link
-                key={`${route.from}-${route.to}`}
-                href={`/jet-lag/${fromCity.citySlug}/${toCity.citySlug}`}
-                className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
-              >
-                <span>
-                  <span className="font-medium">{fromCity.name}</span>
-                  <span className="mx-2 text-muted-foreground">→</span>
-                  <span className="font-medium">{toCity.name}</span>
-                </span>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      <AdBanner320x100 startIndex={3} className="my-10" />
-
-      {/* Jet Lag Products */}
-      <JetLagAffiliates />
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

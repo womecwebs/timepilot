@@ -107,7 +107,7 @@ export function DashboardSettingsClient() {
           <p className="font-semibold text-white">To activate live multi-user sync:</p>
           <ol className="list-decimal ml-4 space-y-1.5 text-neutral-400">
             <li>Create a Supabase project and run the 3 SQL migrations in <code className="text-neutral-200">/supabase/migrations/</code> in order.</li>
-            <li>Set <code className="text-neutral-200">NEXT_PUBLIC_SUPABASE_URL</code> and <code className="text-neutral-200">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in your hosting environment.</li>
+            <li>Set <code className="text-neutral-200">NEXT_PUBLIC_SUPABASE_URL</code> and <code className="text-neutral-200">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (<code className="text-neutral-300">sb_publishable_...</code>) in your hosting environment. Never expose <code className="text-neutral-200">SUPABASE_SECRET_KEY</code> (<code className="text-neutral-300">sb_secret_...</code>) in client variables.</li>
             <li>Sign in with Magic Link, Password, or Google OAuth on <code className="text-neutral-200">/dashboard</code>.</li>
             <li>Click &ldquo;Sync Local Workspace&rdquo; below to upload any teams, schedules, and drops saved locally.</li>
           </ol>

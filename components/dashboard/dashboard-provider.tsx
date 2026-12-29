@@ -380,7 +380,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     if (!supabaseReady) {
       return {
         ok: false,
-        message: 'Connect NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to activate cloud sync.',
+        message:
+          'Connect NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) to activate cloud sync.',
       };
     }
     if (user?.mode !== 'supabase') {

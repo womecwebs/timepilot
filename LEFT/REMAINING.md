@@ -21,7 +21,8 @@
   3. `supabase/migrations/20261229000003_dashboard_collaboration.sql`
 - [ ] **Add env variables** to hosting environment:
   - `NEXT_PUBLIC_SUPABASE_URL`
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` — safe for browser, respects RLS; replaces legacy `anon` key)
+  - `SUPABASE_SECRET_KEY` (`sb_secret_...` — **server-only**, never prefix with `NEXT_PUBLIC_`; replaces legacy `service_role` key)
 - [ ] **Configure Auth Redirect URLs & Google OAuth Provider** in Supabase Dashboard (`https://<domain>/dashboard`).
 - [ ] **Test real multi-user invite acceptance & Realtime live sync** between two separate browser accounts on `/dashboard/team`.
 - [ ] **Switch `/poll/[slug]` writes to Supabase** once live keys are connected so guest votes persist centrally without needing updated `#p=` links.

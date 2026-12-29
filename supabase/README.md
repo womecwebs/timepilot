@@ -22,10 +22,15 @@ Fill these in `.env.local` (or your hosting provider's environment settings) —
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# Settings -> API Keys -> Publishable key (starts with sb_publishable_...)
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 
-# Server-only secret (NEVER prefix with NEXT_PUBLIC_)
-SUPABASE_SERVICE_ROLE_KEY=
+# Server-only secret key (starts with sb_secret_... — NEVER prefix with NEXT_PUBLIC_)
+SUPABASE_SECRET_KEY=
+
+# Legacy fallback (older projects using JWT anon/service_role keys)
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# SUPABASE_SERVICE_ROLE_KEY=
 ```
 
 ## Activation Steps
@@ -40,6 +45,6 @@ SUPABASE_SERVICE_ROLE_KEY=
 ## Security Rules
 
 - Always store **SHA-256 hashes** (`key_hash`) in `api_keys`, never plaintext tokens.
-- Keep `SUPABASE_SERVICE_ROLE_KEY` strictly inside server-side API routes (never exposed to browser JS).
+- Keep `SUPABASE_SECRET_KEY` (`sb_secret_...`, or legacy `SUPABASE_SERVICE_ROLE_KEY`) strictly inside server-side API routes or Edge Functions (never prefixed with `NEXT_PUBLIC_` and never exposed to browser JS).
 - Double-check anonymous `poll_votes` rate limiting in your Next.js API route or Edge Function before launching high-traffic public polls.
 - Note on unverified guest `dst_subscriptions`: route guest email signups through a server-side double opt-in endpoint using the service role key so `verified_at` is confirmed before sending alerts.

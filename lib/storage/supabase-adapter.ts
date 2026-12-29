@@ -20,7 +20,7 @@ import type {
  *   supabase/migrations/20261229000003_dashboard_collaboration.sql
  *
  * Gracefully degrades to null/unavailable when NEXT_PUBLIC_SUPABASE_URL
- * or NEXT_PUBLIC_SUPABASE_ANON_KEY are not yet configured.
+ * or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (legacy: NEXT_PUBLIC_SUPABASE_ANON_KEY) are not configured.
  */
 
 export function isSupabaseAvailable(): boolean {
@@ -53,7 +53,8 @@ export async function sendMagicLinkSignIn(
   if (!supabase) {
     return {
       ok: false,
-      message: 'Supabase keys are not configured yet. Use Local Sandbox Preview or add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
+      message:
+        'Supabase keys are not configured yet. Use Local Sandbox Preview or add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (sb_publishable_...).',
     };
   }
   const redirectTo =

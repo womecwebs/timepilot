@@ -38,7 +38,9 @@ import { trackEvent } from '@/lib/analytics';
 import { WeatherCard } from '@/components/weather-card';
 import { PublicHolidays } from '@/components/public-holidays';
 import { getCountryInfo } from '@/lib/country-info';
-import { AdLeaderboard728x90, AdBanner320x100, ToolWithSkyscraperLayout } from '@/components/ad-units';
+import { FocusToolShell } from '@/components/focus-tool-shell';
+import { DarkRelatedToolsGrid } from '@/components/dark-related-tools-grid';
+import { AdLeaderboard728x90, AdBanner320x100, AdSkyscraper300x600 } from '@/components/ad-units';
 
 export default function TimeConverterPage() {
   const [sourceCity, setSourceCity] = useState<City | null>(null);
@@ -134,22 +136,120 @@ export default function TimeConverterPage() {
   };
 
   return (
-    <ToolWithSkyscraperLayout startIndex={0}>
+    <main className="w-full">
       {/* Header */}
-      <div className="max-w-3xl mx-auto text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-6">
-          <Timer className="h-8 w-8 text-primary" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-bold mb-4">
+      <section className="container mx-auto max-w-7xl px-4 pt-10 pb-2 text-center">
+        <Timer className="h-10 w-10 text-foreground mx-auto mb-3" />
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
           Time Zone Converter
         </h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto">
           Convert time between any two time zones. Enter a time in one city and see
           the equivalent time in another city instantly.
         </p>
-      </div>
+      </section>
 
-      <AdLeaderboard728x90 startIndex={0} className="mb-10" />
+      <FocusToolShell
+        banner={<AdLeaderboard728x90 startIndex={0} />}
+        sidebar={<AdSkyscraper300x600 startIndex={0} />}
+        belowFold={
+          <div className="max-w-3xl space-y-12 pt-6">
+            <div>
+              <h2 className="text-xl font-bold mb-4">Popular Conversions</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { source: 'london', target: 'new-york' },
+                  { source: 'dubai', target: 'singapore' },
+                  { source: 'tokyo', target: 'los-angeles' },
+                  { source: 'sydney', target: 'london' },
+                ].map((pair) => {
+                  const source = cities.find((c) => c.id === pair.source);
+                  const target = cities.find((c) => c.id === pair.target);
+                  if (!source || !target) return null;
+                  return (
+                    <Link
+                      key={`${pair.source}-${pair.target}`}
+                      href={`/time-difference/${source.citySlug}/${target.citySlug}`}
+                      className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
+                    >
+                      <span className="font-medium">
+                        {source.name} to {target.name}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <AdBanner320x100 startIndex={3} />
+
+            <div>
+              <h2 className="text-xl font-bold mb-4">How to Use</h2>
+              <div className="space-y-4">
+                <div className="flex gap-4 items-start">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-bold text-primary">1</span>
+                  </div>
+                  <div>
+                    <h3 className="font-medium">Select Source City</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Choose the city where the time you want to convert from is located.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-4 items-start">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-bold text-primary">2</span>
+                  </div>
+                  <div>
+                    <h3 className="font-medium">Select Target City</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Choose the city where you want to see the converted time.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-4 items-start">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-bold text-primary">3</span>
+                  </div>
+                  <div>
+                    <h3 className="font-medium">Enter Time</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Input the time in the source timezone using the hour, minute, and AM/PM selectors.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-4 items-start">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <span className="text-sm font-bold text-primary">4</span>
+                  </div>
+                  <div>
+                    <h3 className="font-medium">Get Result</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Click convert to see the equivalent time in the target timezone, including time difference and any day change.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <section className="prose prose-neutral dark:prose-invert">
+              <h2>Accurate date-aware time conversion</h2>
+              <p>TimePilot uses IANA timezone rules for the selected date. City abbreviations such as CST can be ambiguous, while fixed UTC offsets do not account for seasonal clock changes. Selecting cities and a date lets the converter apply the relevant local rule.</p>
+              <h2>What happens during daylight-saving changes?</h2>
+              <p>When clocks move forward, a range of local times may not exist. When clocks move back, one local time can occur twice. The converter detects these cases and explains the assumption instead of silently applying a permanent offset.</p>
+              <h2>Privacy</h2>
+              <p>Conversions run in your browser. Shareable URLs contain only the selected city slugs and date; no account or personal itinerary is required.</p>
+              <h2>Common timezone mistakes</h2>
+              <ul><li>Using an abbreviation such as IST or CST without a city.</li><li>Applying today’s UTC offset to a future date.</li><li>Forgetting that a destination may already be on the next or previous calendar day.</li><li>Assuming all countries use a Monday–Friday workweek or change clocks together.</li></ul>
+              <h2>Continue planning</h2>
+              <p><Link href="/meeting-planner">Find a meeting time</Link>, compare <Link href="/business-hours">global business hours</Link>, or read <Link href="/guides/utc-vs-gmt">UTC vs GMT</Link>.</p>
+            </section>
+          </div>
+        }
+        relatedTools={<DarkRelatedToolsGrid currentSlug="time-converter" />}
+      >
 
       {/* Converter Card */}
       <Card className="max-w-3xl mx-auto mb-12">
@@ -327,99 +427,7 @@ export default function TimeConverterPage() {
         </div>
       )}
 
-      {/* Recent Conversions */}
-      <div className="max-w-3xl mx-auto mb-12">
-        <h2 className="text-xl font-bold mb-4">Popular Conversions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            { source: 'london', target: 'new-york' },
-            { source: 'dubai', target: 'singapore' },
-            { source: 'tokyo', target: 'los-angeles' },
-            { source: 'sydney', target: 'london' },
-          ].map((pair) => {
-            const source = cities.find((c) => c.id === pair.source);
-            const target = cities.find((c) => c.id === pair.target);
-            if (!source || !target) return null;
-            return (
-              <Link
-                key={`${pair.source}-${pair.target}`}
-                href={`/time-difference/${source.citySlug}/${target.citySlug}`}
-                className="flex items-center justify-between p-4 rounded-lg border hover:border-primary transition-colors"
-              >
-                <span className="font-medium">
-                  {source.name} to {target.name}
-                </span>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      <AdBanner320x100 startIndex={3} className="my-10" />
-
-      {/* Instructions */}
-      <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl font-bold mb-4">How to Use</h2>
-        <div className="space-y-4">
-          <div className="flex gap-4 items-start">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <span className="text-sm font-bold text-primary">1</span>
-            </div>
-            <div>
-              <h3 className="font-medium">Select Source City</h3>
-              <p className="text-sm text-muted-foreground">
-                Choose the city where the time you want to convert from is located.
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-4 items-start">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <span className="text-sm font-bold text-primary">2</span>
-            </div>
-            <div>
-              <h3 className="font-medium">Select Target City</h3>
-              <p className="text-sm text-muted-foreground">
-                Choose the city where you want to see the converted time.
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-4 items-start">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <span className="text-sm font-bold text-primary">3</span>
-            </div>
-            <div>
-              <h3 className="font-medium">Enter Time</h3>
-              <p className="text-sm text-muted-foreground">
-                Input the time in the source timezone using the hour, minute, and AM/PM selectors.
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-4 items-start">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <span className="text-sm font-bold text-primary">4</span>
-            </div>
-            <div>
-              <h3 className="font-medium">Get Result</h3>
-              <p className="text-sm text-muted-foreground">
-                Click convert to see the equivalent time in the target timezone, including time difference and any day change.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <section className="max-w-3xl mx-auto mt-12 prose prose-neutral dark:prose-invert">
-        <h2>Accurate date-aware time conversion</h2>
-        <p>TimePilot uses IANA timezone rules for the selected date. City abbreviations such as CST can be ambiguous, while fixed UTC offsets do not account for seasonal clock changes. Selecting cities and a date lets the converter apply the relevant local rule.</p>
-        <h2>What happens during daylight-saving changes?</h2>
-        <p>When clocks move forward, a range of local times may not exist. When clocks move back, one local time can occur twice. The converter detects these cases and explains the assumption instead of silently applying a permanent offset.</p>
-        <h2>Privacy</h2>
-        <p>Conversions run in your browser. Shareable URLs contain only the selected city slugs and date; no account or personal itinerary is required.</p>
-        <h2>Common timezone mistakes</h2>
-        <ul><li>Using an abbreviation such as IST or CST without a city.</li><li>Applying today’s UTC offset to a future date.</li><li>Forgetting that a destination may already be on the next or previous calendar day.</li><li>Assuming all countries use a Monday–Friday workweek or change clocks together.</li></ul>
-        <h2>Continue planning</h2>
-        <p><Link href="/meeting-planner">Find a meeting time</Link>, compare <Link href="/business-hours">global business hours</Link>, or read <Link href="/guides/utc-vs-gmt">UTC vs GMT</Link>.</p>
-      </section>
-    </ToolWithSkyscraperLayout>
+      </FocusToolShell>
+    </main>
   );
 }

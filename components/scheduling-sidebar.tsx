@@ -12,7 +12,7 @@ export function SchedulingSidebar({
   startIndex?: number;
 }) {
   return (
-    <div className="w-full lg:w-[300px] lg:shrink-0" aria-label="Partner offers">
+    <div className="w-full flex justify-center" aria-label="Partner offers">
       <AdSkyscraper300x600 startIndex={startIndex} />
     </div>
   );
