@@ -92,5 +92,9 @@
 - [x] Added blank server-only `DISCORD_PUBLIC_KEY` and `SLACK_SIGNING_SECRET` placeholders to `.env.example`.
 - [x] Preserved strict GSC indexing gates (`ENABLE_INDEX_COUNTRY_HUBS` and `ENABLE_INDEX_AIRPORT_HUBS` untouched; `287` canonical URLs preserved).
 - [x] Published `/REPORT/phase-08-implementation-report.md`.
+- [x] Created `/COMPLETE_PHASE_AND_API_SETUP_GUIDE.md` covering Phases 1–8 and step-by-step setup/testing for every API key and environment variable.
+- [x] Removed Focus Mode and the right sidebar from `/clock` and redesigned it as a scrollable flagship horology studio (`components/world-clock-studio.tsx`).
+- [x] Published `/REPORT/world-clock-redesign-and-setup-guide-report.md`.
+
 
 
