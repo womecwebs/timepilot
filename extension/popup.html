@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TimePilot</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>TIMEPILOT</span>
+        </div>
+        <button id="reset-live" type="button" class="ghost-btn" hidden>Live</button>
+      </header>
+
+      <section class="clocks" id="clock-list" aria-label="Pinned world clocks"></section>
+
+      <section class="scrubber-panel" aria-label="24-hour overlap scrubber">
+        <div class="scrubber-head">
+          <span>SCRUB</span>
+          <span id="scrub-label">Now</span>
+        </div>
+        <input
+          id="scrub-slider"
+          type="range"
+          min="0"
+          max="23"
+          step="1"
+          value="0"
+          aria-label="Hours ahead of current time"
+        />
+      </section>
+
+      <section class="add-row" aria-label="Add city clock">
+        <select id="city-select" aria-label="Select city to pin"></select>
+        <button id="add-city" type="button" class="solid-btn">Pin</button>
+      </section>
+
+      <footer class="footer">
+        <button id="copy-discord" type="button" class="action-btn">
+          Copy Discord &lt;t:UNIX:R&gt;
+        </button>
+        <a
+          class="link-btn"
+          href="https://timepilots.netlify.app/dashboard"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open Cockpit
+        </a>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

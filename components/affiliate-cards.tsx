@@ -62,7 +62,7 @@ export function JetLagAffiliates() {
               className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/50 to-black/90"
             />
             <div className="relative text-[10px] uppercase tracking-[0.2em] text-neutral-300">
-              {offer.eyebrow} · {offer.partnerName}
+              {offer.eyebrow}
             </div>
             <div className="relative">
               <h4 className="text-lg font-bold uppercase leading-tight text-white">

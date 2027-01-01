@@ -22,8 +22,9 @@
   - `SUPABASE_SECRET_KEY` *(server-only — never expose to browser code)*
 - [ ] **Configure Auth Redirect URLs & Google OAuth Provider** in Supabase Dashboard (`https://<domain>/dashboard`).
 - [ ] **Run live end-to-end sign-in, password reset, multi-user invite acceptance & Realtime live sync test** between two separate browser accounts on `/dashboard/team`.
-- [ ] **Switch `/poll/[slug]` writes to Supabase** once live keys are verified so guest votes persist centrally without needing updated `#p=` links.
-- [ ] **Wire automated DST email/webhook alerts** reading from `public.dst_subscriptions` (via Resend or Supabase Edge Function cron).
+- [x] **Add `/api/polls/vote` server route** using server-only `SUPABASE_SECRET_KEY` with validation and rate limiting *(requires live env vars in runtime to persist votes)*.
+- [x] **Add `/api/dst-alerts` opt-in & unsubscribe server route** writing to `public.dst_subscriptions` *(outbound email delivery & scheduled cron still pending)*.
+- [ ] **Wire automated DST email/webhook delivery** reading verified `public.dst_subscriptions` rows (via Resend or Supabase Edge Function cron).
 
 ## 3. Staged Google Indexing Unlock *(Do NOT flip early!)*
 - [ ] Monitor Google Search Console weekly until the current **287 canonical URLs** maintain **> 80% valid indexed coverage**.
@@ -39,8 +40,8 @@
 ## 5. Organic Distribution & Ecosystem Expansion
 - [ ] **Submit TimePilot tools** to Product Hunt, Show HN, AlternativeTo, SaaSHub, GitHub `awesome-remote-work`, and `public-apis`.
 - [ ] **Record 3 short 15–30s dark-mode demo clips** (Discord timestamps, 2027 DST mismatch weeks, Focus Mode 24h Scrubber).
-- [ ] **Ship Manifest V3 Chrome/Edge/Firefox Extension** (pinned team clocks + mini scrub + Discord `<t:UNIX:R>` button).
-- [ ] **Build official Slack / Discord `/timepilot` bot** posting live timezone conversions & DST warnings.
+- [x] **Create Manifest V3 browser extension starter (`/extension/`)** with pinned live clocks, 24h overlap scrubber, Discord `<t:UNIX:R>` copy, and right-click conversion menu *(store icon assets & Web Store / Firefox submission still pending)*.
+- [x] **Build Slack & Discord `/timepilot` webhook routes** (`/api/integrations/discord`, `/api/integrations/slack`) with Ed25519 / HMAC-SHA256 verification *(requires registering app endpoints & setting server env secrets)*.
 - [ ] **Internationalization (i18n)** once English GSC coverage exceeds `80%` (`/es`, `/fr`, `/de`, `/pt`, `/ja`, `/ar` RTL).
 
 ## 6. Monetization & Future Revenue Tier *(Trigger: 15K–30K+ MAU)*
@@ -82,4 +83,14 @@
 - [x] Rebuilt all **27 interactive tool surfaces** (10 flagship root tools + 4 dedicated growth tools + 12 unified dynamic `/tools/[slug]` pages + `/widgets`) into a compact, tabbed dark monochrome cockpit matching `/dashboard` inside Focus Mode.
 - [x] Fixed broken `SaveToDashboardLink` routes on `/time-difference` (`/dashboard/converter`), `/business-hours` (`/dashboard/clocks`), and `/weather` (`/dashboard/clocks`).
 - [x] Created `/REPORT/` folder and published `/REPORT/phase-07-redesign-report.md` (ongoing workflow: write a report after every completed implementation).
+
+## Completed in Phase 8 & Affiliate Cleanup (January 2027) — Reference Only
+- [x] Removed visible affiliate brand names (`Expedia`, `Kiwi.com`, `Viator`, `Villiers Jets`, `Amazon`) from all affiliate cards and banners while preserving destination links (`lib/affiliate-links.ts`, `components/ad-units.tsx`, `components/affiliate-cards.tsx`).
+- [x] Added validated, rate-limited server API routes `/app/api/polls/vote/route.ts` and `/app/api/dst-alerts/route.ts` using server-only Supabase REST credentials (`503` when unconfigured, zero mock success).
+- [x] Added shared command processor `lib/bot-commands.ts` plus signature-verified `/app/api/integrations/discord/route.ts` (Ed25519) and `/app/api/integrations/slack/route.ts` (HMAC-SHA256 + replay check) webhooks.
+- [x] Added self-contained Manifest V3 browser extension starter in `/extension/` (`manifest.json`, `popup.html`, `popup.css`, `popup.js`, `background.js`, `README.md`).
+- [x] Added blank server-only `DISCORD_PUBLIC_KEY` and `SLACK_SIGNING_SECRET` placeholders to `.env.example`.
+- [x] Preserved strict GSC indexing gates (`ENABLE_INDEX_COUNTRY_HUBS` and `ENABLE_INDEX_AIRPORT_HUBS` untouched; `287` canonical URLs preserved).
+- [x] Published `/REPORT/phase-08-implementation-report.md`.
+
 

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TimePilot World Clock & Converter",
+  "version": "1.0.0",
+  "description": "Pinned live world clocks, 24-hour overlap scrubber, one-click Discord timestamps, and instant right-click time conversion.",
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "TimePilot"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

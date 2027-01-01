@@ -19,11 +19,13 @@ export function DarkRelatedToolsGrid({
   items?: RelatedCardItem[];
   heading?: string;
 }) {
-  const cards: RelatedCardItem[] =
+  const candidates: RelatedCardItem[] =
     items && items.length > 0
       ? items
       : [
-          ...CORE_DASHBOARD_TOOLS.filter((t) => !currentSlug || !t.publicHref.endsWith(`/${currentSlug}`))
+          ...CORE_DASHBOARD_TOOLS.filter(
+            (t) => !currentSlug || !t.publicHref.endsWith(`/${currentSlug}`)
+          )
             .slice(0, 3)
             .map((t) => ({
               title: t.name,
@@ -33,14 +35,22 @@ export function DarkRelatedToolsGrid({
             })),
           ...schedulingTools
             .filter((t) => t.slug !== currentSlug)
-            .slice(0, 3)
             .map((t) => ({
               title: t.title,
               description: t.description,
               href: `/tools/${t.slug}`,
               category: 'Scheduling Tool',
             })),
-        ].slice(0, 6);
+        ];
+
+  const seenHrefs = new Set<string>();
+  const cards: RelatedCardItem[] = [];
+  for (const card of candidates) {
+    if (seenHrefs.has(card.href)) continue;
+    seenHrefs.add(card.href);
+    cards.push(card);
+    if (cards.length >= 6) break;
+  }
 
   return (
     <section

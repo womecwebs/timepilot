@@ -135,8 +135,6 @@ export function AdLeaderboard728x90({
             <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-neutral-400">
               <OfferIcon category={offer.category} className="h-3 w-3 text-white" />
               <span>{offer.eyebrow}</span>
-              <span aria-hidden="true">·</span>
-              <span>{offer.partnerName}</span>
             </div>
             <p className="truncate text-sm sm:text-base font-bold tracking-tight text-white mt-0.5">
               {copy.title}
@@ -238,8 +236,6 @@ export function AdBanner728x150({
             <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-400">
               <OfferIcon category={offer.category} className="h-3.5 w-3.5 text-white" />
               <span>{offer.eyebrow}</span>
-              <span aria-hidden="true">·</span>
-              <span>{offer.partnerName}</span>
             </div>
             <h3 className="mt-1.5 text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
               {offer.title}
@@ -336,8 +332,6 @@ export function AdBanner320x100({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-neutral-400">
               <span>{offer.eyebrow}</span>
-              <span aria-hidden="true">·</span>
-              <span>{offer.partnerName}</span>
             </div>
             <p className="text-sm font-bold leading-tight text-white line-clamp-2 mt-0.5">
               {offer.title}
@@ -443,8 +437,7 @@ export function AdRectangle300x250({
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </a>
 
-            <div className="flex items-center justify-between text-[10px] text-neutral-400">
-              <span>{offer.partnerName}</span>
+            <div className="flex items-center justify-end text-[10px] text-neutral-400">
               <div className="flex items-center gap-1">
                 {defaultTravelAffiliates.map((item, idx) => (
                   <button
@@ -500,14 +493,11 @@ export function AdSkyscraper300x600({
           <div>
             <div className="flex items-center gap-2 pb-4 border-b border-white/10 text-xs font-medium uppercase tracking-widest text-neutral-300">
               <OfferIcon category={offer.category} className="h-4 w-4 text-white" />
-              <span>{offer.partnerName}</span>
+              <span>{offer.eyebrow}</span>
             </div>
 
             <div className="mt-6">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-neutral-400">
-                {offer.eyebrow}
-              </p>
-              <h3 className="mt-2 text-2xl font-bold leading-tight tracking-tight text-white">
+              <h3 className="text-2xl font-bold leading-tight tracking-tight text-white">
                 {copy.title}
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-neutral-300">
@@ -628,12 +618,11 @@ export function AdSquareCard({
           <p className="mt-2.5 text-xs sm:text-sm text-neutral-200 max-w-[26ch] leading-relaxed">
             {copy.description}
           </p>
-          <div className="mt-5 flex items-center justify-between gap-3">
+          <div className="mt-5 flex items-center gap-3">
             <span className="tp-ad-cta">
               <span>{offer.ctaLabel}</span>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </span>
-            <span className="text-[11px] text-neutral-300">{offer.partnerName}</span>
           </div>
         </div>
       </div>
