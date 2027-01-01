@@ -2,9 +2,8 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { Globe, KeyRound, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Globe, KeyRound, Lock } from 'lucide-react';
 import {
-  sendMagicLinkSignIn,
   sendPasswordResetEmail,
   signInWithGoogleOAuth,
   signInWithPassword,
@@ -12,35 +11,69 @@ import {
 } from '@/lib/storage';
 import { useDashboard } from './dashboard-provider';
 
-type AuthMode = 'magic' | 'signin' | 'signup' | 'reset';
+type AuthMode = 'signin' | 'signup' | 'reset';
 
 export function DashboardAuthGate() {
   const { supabaseReady } = useDashboard();
-  const [mode, setMode] = useState<AuthMode>('magic');
+  const [mode, setMode] = useState<AuthMode>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode);
+    setFeedback(null);
+    if (nextMode !== 'signup') {
+      setConfirmPassword('');
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (!email.trim()) {
-      setFeedback({ ok: false, text: 'Enter your email address.' });
+
+    if (!supabaseReady) {
+      setFeedback({
+        ok: false,
+        text: 'Cloud sign-in is not active on this preview server yet. Open your deployed site to create an account or sign in.',
+      });
       return;
+    }
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setFeedback({ ok: false, text: 'Enter a valid email address.' });
+      return;
+    }
+
+    if (mode === 'signin' && !password) {
+      setFeedback({ ok: false, text: 'Enter your password.' });
+      return;
+    }
+
+    if (mode === 'signup') {
+      if (password.length < 8) {
+        setFeedback({ ok: false, text: 'Password must be at least 8 characters.' });
+        return;
+      }
+      if (password !== confirmPassword) {
+        setFeedback({ ok: false, text: 'Passwords do not match.' });
+        return;
+      }
     }
 
     setSubmitting(true);
     try {
       const result =
-        mode === 'magic'
-          ? await sendMagicLinkSignIn(email, '/dashboard')
-          : mode === 'signin'
-            ? await signInWithPassword(email, password)
-            : mode === 'reset'
-              ? await sendPasswordResetEmail(email)
-              : await signUpWithPassword(email, password, fullName);
+        mode === 'signin'
+          ? await signInWithPassword(cleanEmail, password)
+          : mode === 'reset'
+            ? await sendPasswordResetEmail(cleanEmail)
+            : await signUpWithPassword(cleanEmail, password, fullName);
       setFeedback({ ok: result.ok, text: result.message });
     } finally {
       setSubmitting(false);
@@ -120,31 +153,31 @@ export function DashboardAuthGate() {
           <div className="space-y-2">
             <p className="text-xs text-neutral-400">Protected Workspace</p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Sign in to TimePilot
+              {mode === 'signup'
+                ? 'Create your account'
+                : mode === 'reset'
+                  ? 'Reset your password'
+                  : 'Sign in to TimePilot'}
             </h2>
             <p className="text-sm text-neutral-400">
               {supabaseReady
-                ? 'Sign in with your account to access shared teams, polls, handoff notes, and synced schedules.'
-                : 'Cloud sign-in is currently unavailable. Please try again in a moment.'}
+                ? 'Use your email and password to access shared teams, polls, handoff notes, and synced schedules.'
+                : 'Cloud sign-in is not active on this preview server yet. Use your live site to sign up or sign in.'}
             </p>
           </div>
 
-          {/* Segmented Mode Control */}
-          <div className="grid grid-cols-3 border border-white/20 bg-white/5 p-1 text-xs">
+          {/* Clean 2-Tab Mode Control */}
+          <div className="grid grid-cols-2 border border-white/20 bg-white/5 p-1 text-xs">
             {(
               [
-                ['magic', 'Magic Link'],
-                ['signin', 'Password'],
+                ['signin', 'Sign In'],
                 ['signup', 'Create Account'],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => {
-                  setMode(key);
-                  setFeedback(null);
-                }}
+                onClick={() => switchMode(key)}
                 className={`py-2 font-medium transition-colors whitespace-nowrap ${
                   mode === key || (mode === 'reset' && key === 'signin')
                     ? 'bg-white text-neutral-950'
@@ -176,7 +209,7 @@ export function DashboardAuthGate() {
 
             <div className="space-y-1.5">
               <label htmlFor="tp-email" className="text-xs text-neutral-300">
-                Work email
+                Email address
               </label>
               <input
                 id="tp-email"
@@ -199,25 +232,51 @@ export function DashboardAuthGate() {
                   {mode === 'signin' && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setMode('reset');
-                        setFeedback(null);
-                      }}
+                      onClick={() => switchMode('reset')}
                       className="text-[11px] text-neutral-400 hover:text-white transition-colors"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
+                <div className="relative">
+                  <input
+                    id="tp-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={mode === 'signup' ? 8 : 6}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                    className="h-10 w-full border border-white/20 bg-neutral-900 pl-3 pr-10 text-sm text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'signup' && (
+              <div className="space-y-1.5">
+                <label htmlFor="tp-confirm-password" className="text-xs text-neutral-300">
+                  Confirm password
+                </label>
                 <input
-                  id="tp-password"
-                  type="password"
+                  id="tp-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
                   required
-                  minLength={mode === 'signup' ? 8 : 6}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter your password"
                   className="h-10 w-full border border-white/20 bg-neutral-900 px-3 text-sm text-white placeholder:text-neutral-500 focus:border-white focus:outline-none"
                 />
               </div>
@@ -225,12 +284,10 @@ export function DashboardAuthGate() {
 
             <button
               type="submit"
-              disabled={submitting || !supabaseReady}
-              className="flex h-10 w-full items-center justify-center gap-2 bg-white text-sm font-semibold text-neutral-950 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45"
+              disabled={submitting}
+              className="flex h-10 w-full items-center justify-center gap-2 bg-white text-sm font-semibold text-neutral-950 transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {mode === 'magic' ? (
-                <Mail className="h-4 w-4" />
-              ) : mode === 'reset' ? (
+              {mode === 'reset' ? (
                 <KeyRound className="h-4 w-4" />
               ) : (
                 <Lock className="h-4 w-4" />
@@ -238,13 +295,11 @@ export function DashboardAuthGate() {
               <span>
                 {submitting
                   ? 'Working...'
-                  : mode === 'magic'
-                    ? 'Send Magic Link'
-                    : mode === 'reset'
-                      ? 'Send Reset Link'
-                      : mode === 'signin'
-                        ? 'Sign In'
-                        : 'Create Account'}
+                  : mode === 'reset'
+                    ? 'Send Reset Link'
+                    : mode === 'signin'
+                      ? 'Sign In'
+                      : 'Create Account'}
               </span>
             </button>
           </form>
@@ -252,13 +307,10 @@ export function DashboardAuthGate() {
           {mode === 'reset' && (
             <button
               type="button"
-              onClick={() => {
-                setMode('signin');
-                setFeedback(null);
-              }}
+              onClick={() => switchMode('signin')}
               className="block w-full text-center text-xs text-neutral-400 hover:text-white"
             >
-              Return to password sign-in
+              Return to sign-in
             </button>
           )}
 

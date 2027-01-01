@@ -13,10 +13,16 @@ export default function AffiliateDisclosurePage() {
         <h1 className="text-3xl font-bold mb-8">Affiliate Disclosure</h1>
 
         <p className="text-muted-foreground mb-8">
-          Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          Last updated: January 2027
         </p>
 
         <div className="space-y-6">
+          <section className="rounded-lg border border-border bg-muted/40 p-5">
+            <p className="text-sm font-medium text-foreground">
+              As an Amazon Associate I earn from qualifying purchases.
+            </p>
+          </section>
+
           <section>
             <h2 className="text-xl font-semibold mb-4">What This Means</h2>
             <p className="text-muted-foreground">
@@ -66,10 +72,10 @@ export default function AffiliateDisclosurePage() {
                 Affiliate relationships do not influence our recommendations
               </li>
               <li>
-                We clearly label affiliate links where practical
+                We clearly disclose affiliate relationships and maintain this disclosure page
               </li>
               <li>
-                You are never required use affiliate links
+                You are never required to use affiliate links
               </li>
             </ul>
           </section>

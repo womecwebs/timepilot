@@ -91,13 +91,17 @@ export async function signUpWithPassword(
 ): Promise<{ ok: boolean; message: string }> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return { ok: false, message: AUTH_UNAVAILABLE_MSG };
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { ok: false, message: 'Enter a valid email address.' };
+  }
   if (password.length < 8) {
     return { ok: false, message: 'Password must be at least 8 characters.' };
   }
   const redirectTo =
     typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
-  const { error } = await supabase.auth.signUp({
-    email: email.trim().toLowerCase(),
+  const { data, error } = await supabase.auth.signUp({
+    email: cleanEmail,
     password,
     options: {
       emailRedirectTo: redirectTo,
@@ -105,6 +109,9 @@ export async function signUpWithPassword(
     },
   });
   if (error) return { ok: false, message: error.message };
+  if (data.session) {
+    return { ok: true, message: 'Account created. Opening your workspace...' };
+  }
   return {
     ok: true,
     message: 'Account created. Check your inbox to confirm your email address.',

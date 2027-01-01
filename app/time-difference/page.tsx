@@ -25,6 +25,7 @@ import { SaveToDashboardLink } from '@/components/save-to-dashboard-link';
 import { SoftwareAppJsonLd } from '@/components/tool-upgrades/software-jsonld';
 import { recordRecentPair } from '@/lib/user-pins';
 import { canonicalUrl } from '@/lib/seo-config';
+import { isTier1MeetingPair } from '@/lib/indexing-config';
 import {
   CockpitFrame,
   CockpitHeader,
@@ -372,7 +373,11 @@ export default function TimeDifferencePage() {
               }
               right={
                 <Link
-                  href={`/meeting-planner/${city1.citySlug}/${city2.citySlug}`}
+                  href={
+                    isTier1MeetingPair(city1.citySlug, city2.citySlug)
+                      ? `/meeting-planner/${city1.citySlug}/${city2.citySlug}`
+                      : '/meeting-planner'
+                  }
                   className={COCKPIT_BTN_PRIMARY}
                 >
                   Open Meeting Planner

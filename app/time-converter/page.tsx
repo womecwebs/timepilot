@@ -26,6 +26,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
+import { isTier1MeetingPair } from '@/lib/indexing-config';
 import { WeatherCard } from '@/components/weather-card';
 import { PublicHolidays } from '@/components/public-holidays';
 import { getCountryInfo } from '@/lib/country-info';
@@ -664,7 +665,11 @@ export default function TimeConverterPage() {
                             Business-Hour Overlap
                           </span>
                           <Link
-                            href={`/meeting-planner/${sourceCity.citySlug}/${targetCity.citySlug}`}
+                            href={
+                              isTier1MeetingPair(sourceCity.citySlug, targetCity.citySlug)
+                                ? `/meeting-planner/${sourceCity.citySlug}/${targetCity.citySlug}`
+                                : '/meeting-planner'
+                            }
                             className="text-xs text-white underline underline-offset-2"
                           >
                             Open full meeting planner →

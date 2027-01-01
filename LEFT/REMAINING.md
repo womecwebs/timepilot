@@ -96,5 +96,11 @@
 - [x] Removed Focus Mode and the right sidebar from `/clock` and redesigned it as a scrollable flagship horology studio (`components/world-clock-studio.tsx`).
 - [x] Published `/REPORT/world-clock-redesign-and-setup-guide-report.md`.
 
-
-
+## Completed in GSC Audit, Affiliate Compliance & Auth Fix (January 2027) — Reference Only
+- [x] Removed **Magic Link** tab/button from `/dashboard` auth gate (`components/dashboard/dashboard-auth-gate.tsx`); defaulted to `Sign In`, added `Confirm password`, show/hide password toggle, and clearer email/password signup feedback (`lib/storage/supabase-adapter.ts`).
+- [x] Audited all affiliate cards/banners: confirmed zero rendered `"Expedia"`, `"Kiwi.com"`, `"Viator"`, `"Villiers"`, `"Amazon"`, or `"· Ad"` strings in `components/`; identified stale Netlify deploy as why old labels remained visible.
+- [x] Added required verbatim Amazon Associates disclosure (`"As an Amazon Associate I earn from qualifying purchases."`) to `app/affiliate-disclosure/page.tsx` and `components/affiliate-rotating-banner.tsx`; fixed typo (`required use` → `required to use`) and stabilized `Last updated` to `January 2027`.
+- [x] Fixed **48 broken `/meeting-planner/...` 404 internal links** on `/clock/[city]` pages (`components/city-scheduling-suite.tsx`) and guarded dynamic pair links in `/time-difference`, `/time-converter`, and `/embed/meeting-overlap` with `isTier1MeetingPair` / `isTier1TimeDiffPair`.
+- [x] Switched `app/layout.tsx` `metadataBase` and `openGraph.url` to use `SITE_URL` from `@/lib/seo-config`, and added honest static `lastModified` (`2027-01-01`) to `/clock` and `/affiliate-disclosure` in `app/sitemap.ts`.
+- [x] Published `/REPORT/gsc-indexing-and-traffic-audit-2027-01-01.md` and `/REPORT/affiliate-compliance-and-auth-fix-report.md`.
+- [ ] **Manual Next Step**: Redeploy latest build to Netlify (clear cache & deploy), inspect the `3` 404s and `11` duplicate URLs in GSC, resubmit `sitemap.xml`, and request indexing on the 6 stuck editorial/clock URLs.

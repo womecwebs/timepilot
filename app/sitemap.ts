@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   tools.forEach((path) => {
     sitemapEntries.push({
       url: `${SITE_URL}${path}`,
+      ...(path === '/clock' ? { lastModified: new Date('2027-01-01T00:00:00Z') } : {}),
     });
   });
 
@@ -61,6 +62,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   staticPages.forEach((path) => {
     sitemapEntries.push({
       url: `${SITE_URL}${path}`,
+      ...(path === '/affiliate-disclosure'
+        ? { lastModified: new Date('2027-01-01T00:00:00Z') }
+        : {}),
     });
   });
 

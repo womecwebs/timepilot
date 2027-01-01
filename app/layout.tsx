@@ -14,10 +14,11 @@ import {
   generateOrganizationSchema,
   generateWebSiteSchema,
   generateWebApplicationSchema,
+  SITE_URL,
 } from '@/lib/seo-config';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://timepilots.netlify.app'),
+  metadataBase: new URL(SITE_URL),
   viewport: {
     width: 'device-width',
     initialScale: 1,
@@ -61,7 +62,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://timepilots.netlify.app',
+    url: SITE_URL,
     siteName: 'TimePilot',
     title: 'TimePilot - Global Time Zone & World Clock Platform',
     description:

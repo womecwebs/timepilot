@@ -15,7 +15,7 @@ export function AffiliateDisclaimerBar() {
     <div className="border-t border-border bg-background">
       <div className="container mx-auto px-4 py-3 text-center">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Affiliate disclaimer: Some travel booking and gear links on TimePilot are affiliate links. If you book or buy through them, we may earn a small commission at no extra cost to you, helping keep our time zone and scheduling tools free.{' '}
+          Affiliate disclaimer: Some travel booking and gear links on TimePilot are affiliate links. As an Amazon Associate I earn from qualifying purchases. If you book or buy through affiliate links on this site, we may earn a small commission at no extra cost to you.{' '}
           <Link
             href="/affiliate-disclosure"
             className="text-foreground underline underline-offset-2 hover:text-muted-foreground whitespace-nowrap"
