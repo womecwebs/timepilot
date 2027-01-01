@@ -52,7 +52,7 @@ interface Props {
   params: Promise<{ city1: string; city2: string }>;
 }
 
-export const dynamicParams = false;
+export const dynamicParams = true;
 
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
@@ -78,7 +78,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city1Data = getCityBySlug(resolvedParams.city1);
   const city2Data = getCityBySlug(resolvedParams.city2);
 
-  if (!city1Data || !city2Data) return {};
+  if (!city1Data || !city2Data || city1Data.id === city2Data.id) return {};
   return generateTimeDifferenceMetadata(city1Data, city2Data, {
     indexable: isTier1TimeDiffPair(city1Data.citySlug, city2Data.citySlug),
   });
@@ -89,7 +89,7 @@ export default async function TimeDifferencePage({ params }: Props) {
   const city1 = getCityBySlug(resolvedParams.city1);
   const city2 = getCityBySlug(resolvedParams.city2);
 
-  if (!city1 || !city2) {
+  if (!city1 || !city2 || city1.id === city2.id) {
     notFound();
   }
 

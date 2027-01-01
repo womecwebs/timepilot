@@ -103,4 +103,6 @@
 - [x] Fixed **48 broken `/meeting-planner/...` 404 internal links** on `/clock/[city]` pages (`components/city-scheduling-suite.tsx`) and guarded dynamic pair links in `/time-difference`, `/time-converter`, and `/embed/meeting-overlap` with `isTier1MeetingPair` / `isTier1TimeDiffPair`.
 - [x] Switched `app/layout.tsx` `metadataBase` and `openGraph.url` to use `SITE_URL` from `@/lib/seo-config`, and added honest static `lastModified` (`2027-01-01`) to `/clock` and `/affiliate-disclosure` in `app/sitemap.ts`.
 - [x] Published `/REPORT/gsc-indexing-and-traffic-audit-2027-01-01.md` and `/REPORT/affiliate-compliance-and-auth-fix-report.md`.
-- [ ] **Manual Next Step**: Redeploy latest build to Netlify (clear cache & deploy), inspect the `3` 404s and `11` duplicate URLs in GSC, resubmit `sitemap.xml`, and request indexing on the 6 stuck editorial/clock URLs.
+- [x] Restored all valid non-Tier-1 city-pair URLs (`dynamicParams = true` + self-pair guard) across `meeting-planner`, `jet-lag`, and `time-difference` dynamic routes so the 3 GSC `404` URLs and 3 broken duplicate-canonical pair URLs return `200 OK` with self-canonical + `noindex, follow` (`verify-seo.mjs` stays at 287 canonical URLs).
+- [x] Published `/REPORT/gsc-404-and-duplicate-canonical-fix-report.md`.
+- [ ] **Manual Next Step**: Push & deploy to Netlify, confirm the 3 restored `/meeting-planner/...` URLs return `200 OK`, then click **Validate Fix** on `Not found (404)` in GSC (and leave `Duplicate without user-selected canonical` validation running).

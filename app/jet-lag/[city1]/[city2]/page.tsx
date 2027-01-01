@@ -39,7 +39,7 @@ interface Props {
   params: Promise<{ city1: string; city2: string }>;
 }
 
-export const dynamicParams = false;
+export const dynamicParams = true;
 
 export async function generateStaticParams() {
   const pairs: { city1: string; city2: string }[] = [];
@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city1 = getCityBySlug(resolvedParams.city1);
   const city2 = getCityBySlug(resolvedParams.city2);
 
-  if (!city1 || !city2) return {};
+  if (!city1 || !city2 || city1.id === city2.id) return {};
   const estimate = getRouteFlightEstimate(city1, city2);
   const jetLagResult = calculateJetLag(city1, city2, estimate.estimatedFlightHours);
   return generateJetLagMetadata(city1, city2, {
@@ -76,7 +76,7 @@ export default async function JetLagPage({ params }: Props) {
   const city1 = getCityBySlug(resolvedParams.city1);
   const city2 = getCityBySlug(resolvedParams.city2);
 
-  if (!city1 || !city2) {
+  if (!city1 || !city2 || city1.id === city2.id) {
     notFound();
   }
 
