@@ -118,14 +118,12 @@ export async function signUpWithPassword(
     return {
       ok: true,
       message: 'Account created. Opening your workspace...',
-      needsVerification: !data.user?.email_confirmed_at,
     };
   }
   return {
-    ok: true,
+    ok: false,
     message:
-      'Account created. Check your inbox (and Spam/Promotions) to confirm your email address.',
-    needsVerification: true,
+      'Account created, but email confirmation is still turned on in account settings. Disable it to sign in immediately, or check your email.',
   };
 }
 
