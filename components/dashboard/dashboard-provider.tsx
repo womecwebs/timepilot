@@ -46,6 +46,7 @@ export interface DashboardUser {
   id: string;
   email: string;
   name: string;
+  emailVerified: boolean;
 }
 
 interface DashboardContextValue {
@@ -68,6 +69,7 @@ interface DashboardContextValue {
   updateSnippetFormat: (fmt: SnippetFormat) => void;
   togglePinnedCity: (citySlug: string) => void;
   refreshWorkspace: () => Promise<void>;
+  refreshAuthUser: () => Promise<boolean>;
   postActivity: (actionType: TeamActivityType, message: string) => Promise<void>;
   logRotation: (entry: {
     meetingTitle: string;
@@ -173,6 +175,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
             name:
               (sbUser.user_metadata?.full_name as string | undefined) ||
               (sbUser.email ? sbUser.email.split('@')[0] : 'Workspace Member'),
+            emailVerified: Boolean(sbUser.email_confirmed_at),
           });
           await hydrateWorkspace();
         }
@@ -191,6 +194,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
           name:
             (sbUser.user_metadata?.full_name as string | undefined) ||
             (sbUser.email ? sbUser.email.split('@')[0] : 'Workspace Member'),
+          emailVerified: Boolean(sbUser.email_confirmed_at),
         });
         hydrateWorkspace();
       } else {
@@ -344,6 +348,21 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     [teams, activeTeamId]
   );
 
+  const refreshAuthUser = useCallback(async (): Promise<boolean> => {
+    const sbUser = await getActiveSupabaseUser();
+    if (!sbUser) return false;
+    const verified = Boolean(sbUser.email_confirmed_at);
+    setUser({
+      id: sbUser.id,
+      email: sbUser.email || '',
+      name:
+        (sbUser.user_metadata?.full_name as string | undefined) ||
+        (sbUser.email ? sbUser.email.split('@')[0] : 'Workspace Member'),
+      emailVerified: verified,
+    });
+    return verified;
+  }, []);
+
   const value = useMemo<DashboardContextValue>(
     () => ({
       loading,
@@ -365,6 +384,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       updateSnippetFormat,
       togglePinnedCity,
       refreshWorkspace: hydrateWorkspace,
+      refreshAuthUser,
       postActivity,
       logRotation,
       deleteRotation,
@@ -391,6 +411,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
       updateSnippetFormat,
       togglePinnedCity,
       hydrateWorkspace,
+      refreshAuthUser,
       postActivity,
       logRotation,
       deleteRotation,

@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Globe, KeyRound, Lock } from 'lucide-react';
 import {
+  resendVerificationEmail,
   sendPasswordResetEmail,
   signInWithGoogleOAuth,
   signInWithPassword,
@@ -23,10 +24,12 @@ export function DashboardAuthGate() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [needsResend, setNeedsResend] = useState(false);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setFeedback(null);
+    setNeedsResend(false);
     if (nextMode !== 'signup') {
       setConfirmPassword('');
     }
@@ -39,7 +42,7 @@ export function DashboardAuthGate() {
     if (!supabaseReady) {
       setFeedback({
         ok: false,
-        text: 'Cloud sign-in is not active on this preview server yet. Open your deployed site to create an account or sign in.',
+        text: 'Cloud sign-in is temporarily unavailable right now. Please try again shortly.',
       });
       return;
     }
@@ -67,6 +70,7 @@ export function DashboardAuthGate() {
     }
 
     setSubmitting(true);
+    setNeedsResend(false);
     try {
       const result =
         mode === 'signin'
@@ -75,6 +79,9 @@ export function DashboardAuthGate() {
             ? await sendPasswordResetEmail(cleanEmail)
             : await signUpWithPassword(cleanEmail, password, fullName);
       setFeedback({ ok: result.ok, text: result.message });
+      if (mode === 'signup' && result.ok && 'needsVerification' in result && result.needsVerification) {
+        setNeedsResend(true);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -149,8 +156,8 @@ export function DashboardAuthGate() {
           </Link>
         </div>
 
-        <div className="mx-auto w-full max-w-md space-y-6 py-10">
-          <div className="space-y-2">
+        <div className="mx-auto w-full max-w-md space-y-5 py-4">
+          <div className="space-y-1.5">
             <p className="text-xs text-neutral-400">Protected Workspace</p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {mode === 'signup'
@@ -162,7 +169,7 @@ export function DashboardAuthGate() {
             <p className="text-sm text-neutral-400">
               {supabaseReady
                 ? 'Use your email and password to access shared teams, polls, handoff notes, and synced schedules.'
-                : 'Cloud sign-in is not active on this preview server yet. Use your live site to sign up or sign in.'}
+                : 'Cloud sign-in is temporarily unavailable right now. Please try again shortly.'}
             </p>
           </div>
 
@@ -326,15 +333,35 @@ export function DashboardAuthGate() {
           )}
 
           {feedback && (
-            <p
-              className={`border px-3.5 py-2.5 text-xs ${
-                feedback.ok
-                  ? 'border-green-500/30 bg-green-500/10 text-green-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
-              }`}
-            >
-              {feedback.text}
-            </p>
+            <div className="space-y-2">
+              <p
+                className={`border px-3.5 py-2.5 text-xs ${
+                  feedback.ok
+                    ? 'border-green-500/30 bg-green-500/10 text-green-300'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                {feedback.text}
+              </p>
+              {needsResend && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setSubmitting(true);
+                    try {
+                      const res = await resendVerificationEmail(email);
+                      setFeedback({ ok: res.ok, text: res.message });
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="block w-full border border-white/20 py-2 text-center text-xs text-neutral-200 transition-colors hover:bg-white/10 disabled:opacity-50"
+                >
+                  Didn&apos;t get it? Resend confirmation email
+                </button>
+              )}
+            </div>
           )}
         </div>
 

@@ -12,11 +12,13 @@ import {
   Globe,
   LayoutDashboard,
   LogOut,
+  MailCheck,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Plane,
   Radio,
+  RefreshCw,
   Search,
   Settings,
   SlidersHorizontal,
@@ -26,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { openCommandPalette } from '@/components/command-palette';
+import { resendVerificationEmail } from '@/lib/storage';
 import { DashboardAuthGate } from './dashboard-auth-gate';
 import { useDashboard } from './dashboard-provider';
 
@@ -84,9 +87,12 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { loading, user, preferences, updateClockFormat, exitSession } = useDashboard();
+  const { loading, user, preferences, updateClockFormat, exitSession, refreshAuthUser } =
+    useDashboard();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyNotice, setVerifyNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -343,7 +349,73 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto space-y-5">
+          {!user.emailVerified && user.email && (
+            <div className="border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <MailCheck className="h-4 w-4 shrink-0 text-amber-300 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-white">Verify your email address</p>
+                    <p className="mt-0.5 text-amber-200/90">
+                      Confirm <span className="font-mono text-white">{user.email}</span> to secure your account and password recovery. Check Inbox and Spam/Promotions.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={verifyBusy}
+                    onClick={async () => {
+                      setVerifyBusy(true);
+                      setVerifyNotice(null);
+                      try {
+                        const res = await resendVerificationEmail(user.email);
+                        setVerifyNotice({ ok: res.ok, text: res.message });
+                      } finally {
+                        setVerifyBusy(false);
+                      }
+                    }}
+                    className="h-8 border border-amber-300/40 bg-transparent px-3 font-medium text-white transition-colors hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Resend email
+                  </button>
+                  <button
+                    type="button"
+                    disabled={verifyBusy}
+                    onClick={async () => {
+                      setVerifyBusy(true);
+                      setVerifyNotice(null);
+                      try {
+                        const ok = await refreshAuthUser();
+                        if (!ok) {
+                          setVerifyNotice({
+                            ok: false,
+                            text: 'Email is not verified yet. Open the confirmation link first, then click refresh.',
+                          });
+                        }
+                      } finally {
+                        setVerifyBusy(false);
+                      }
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 bg-white px-3 font-medium text-neutral-950 transition-colors hover:bg-neutral-200 disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>I&apos;ve verified</span>
+                  </button>
+                </div>
+              </div>
+              {verifyNotice && (
+                <p
+                  className={`mt-2.5 border-t border-amber-500/20 pt-2 ${
+                    verifyNotice.ok ? 'text-green-300' : 'text-amber-200'
+                  }`}
+                >
+                  {verifyNotice.text}
+                </p>
+              )}
+            </div>
+          )}
           {children}
         </main>
       </div>

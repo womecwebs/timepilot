@@ -105,4 +105,5 @@
 - [x] Published `/REPORT/gsc-indexing-and-traffic-audit-2027-01-01.md` and `/REPORT/affiliate-compliance-and-auth-fix-report.md`.
 - [x] Restored all valid non-Tier-1 city-pair URLs (`dynamicParams = true` + self-pair guard) across `meeting-planner`, `jet-lag`, and `time-difference` dynamic routes so the 3 GSC `404` URLs and 3 broken duplicate-canonical pair URLs return `200 OK` with self-canonical + `noindex, follow` (`verify-seo.mjs` stays at 287 canonical URLs).
 - [x] Published `/REPORT/gsc-404-and-duplicate-canonical-fix-report.md`.
-- [ ] **Manual Next Step**: Push & deploy to Netlify, confirm the 3 restored `/meeting-planner/...` URLs return `200 OK`, then click **Validate Fix** on `Not found (404)` in GSC (and leave `Duplicate without user-selected canonical` validation running).
+- [x] Added in-dashboard **Verify your email address** banner (`components/dashboard/dashboard-shell.tsx`) with **Resend email** + **I've verified** refresh controls, plus resend button on signup screen (`components/dashboard/dashboard-auth-gate.tsx`) and `/REPORT/supabase-email-and-google-auth-branding-guide.md`.
+- [ ] **Manual Next Step**: In Supabase, decide on `Confirm email` (OFF for instant dashboard access + banner, or ON with Custom SMTP), replace email templates/SMTP sender with **TimePilot**, and finish Google OAuth Branding + Verification.

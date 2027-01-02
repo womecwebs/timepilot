@@ -2,15 +2,21 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let cachedClient: SupabaseClient | null = null;
 
+function getSupabaseUrl(): string | undefined {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  return url ? url.replace(/\/+$/, '') : undefined;
+}
+
 function getSupabasePublicKey(): string | undefined {
-  return (
+  const key = (
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
+  )?.trim();
+  return key || undefined;
 }
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && getSupabasePublicKey());
+  return Boolean(getSupabaseUrl() && getSupabasePublicKey());
 }
 
 /**
@@ -21,13 +27,12 @@ export function isSupabaseConfigured(): boolean {
  * never logs errors or breaks guest scheduling workflows.
  */
 export function getSupabaseBrowserClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured()) return null;
+  const url = getSupabaseUrl();
+  const key = getSupabasePublicKey();
+  if (!url || !key) return null;
   if (cachedClient) return cachedClient;
 
-  cachedClient = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    getSupabasePublicKey()!,
-    {
+  cachedClient = createClient(url, key, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,

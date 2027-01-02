@@ -38,7 +38,12 @@ export async function getActiveSupabaseUser() {
 
 export function subscribeToSupabaseAuth(
   callback: (
-    user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null
+    user: {
+      id: string;
+      email?: string;
+      email_confirmed_at?: string | null;
+      user_metadata?: Record<string, unknown>;
+    } | null
   ) => void
 ): () => void {
   const supabase = getSupabaseBrowserClient();
@@ -88,7 +93,7 @@ export async function signUpWithPassword(
   email: string,
   password: string,
   fullName?: string
-): Promise<{ ok: boolean; message: string }> {
+): Promise<{ ok: boolean; message: string; needsVerification?: boolean }> {
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return { ok: false, message: AUTH_UNAVAILABLE_MSG };
   const cleanEmail = email.trim().toLowerCase();
@@ -110,11 +115,41 @@ export async function signUpWithPassword(
   });
   if (error) return { ok: false, message: error.message };
   if (data.session) {
-    return { ok: true, message: 'Account created. Opening your workspace...' };
+    return {
+      ok: true,
+      message: 'Account created. Opening your workspace...',
+      needsVerification: !data.user?.email_confirmed_at,
+    };
   }
   return {
     ok: true,
-    message: 'Account created. Check your inbox to confirm your email address.',
+    message:
+      'Account created. Check your inbox (and Spam/Promotions) to confirm your email address.',
+    needsVerification: true,
+  };
+}
+
+export async function resendVerificationEmail(
+  email: string
+): Promise<{ ok: boolean; message: string }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return { ok: false, message: AUTH_UNAVAILABLE_MSG };
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { ok: false, message: 'Enter a valid email address.' };
+  }
+  const redirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: { emailRedirectTo: redirectTo },
+  });
+  if (error) return { ok: false, message: error.message };
+  return {
+    ok: true,
+    message:
+      'Verification email requested. Please check your inbox and Spam/Promotions folder.',
   };
 }
 

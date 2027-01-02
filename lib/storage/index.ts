@@ -17,6 +17,7 @@ export {
   sendMagicLinkSignIn,
   signInWithPassword,
   signUpWithPassword,
+  resendVerificationEmail,
   sendPasswordResetEmail,
   signInWithGoogleOAuth,
   signOutSupabase,
